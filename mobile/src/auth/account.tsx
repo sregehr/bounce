@@ -10,6 +10,7 @@ import { api } from '../../convex/_generated/api';
 import { Btn, Card, Muted, NavLink, Txt } from '@/ui/kit';
 import { useTask } from '@/ui/hooks';
 import { C } from '@/ui/theme';
+import { signOutOfSuno } from '@/data/suno';
 
 import { siteUrl } from './backend';
 import { openSignIn, RETURN_PATH } from './open';
@@ -84,7 +85,13 @@ export function AccountPanel({ returnTo }: { returnTo?: string }) {
       </Txt>
       {me.name && me.email ? <Muted size={13}>{me.email}</Muted> : null}
       <Muted size={13}>{me.aiLeft === null ? 'AI covers: no limit.' : `AI covers: ${me.aiLeft} free left.`}</Muted>
-      <NavLink size={14} onPress={() => void signOut()}>
+      {/* Suno's sign-in is kept on this device apart from Bounce's, so it goes too: the next person here must not send to this one's Suno. */}
+      <NavLink
+        size={14}
+        onPress={() => {
+          signOutOfSuno();
+          void signOut();
+        }}>
         Sign out
       </NavLink>
     </Card>

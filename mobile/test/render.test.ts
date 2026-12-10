@@ -1,6 +1,7 @@
 import { detectTempo } from '../src/dsp/analysis';
 import { integratedLufs, peakOf, toDb } from '../src/dsp/core';
 import { DEMO, makeDemoBeat } from '../src/dsp/demoBeat';
+import { equalise } from '../src/dsp/effects';
 import { BEAT_STYLES, DEFAULT_MASTER, DEFAULT_POLISH, MASTER_STYLES, VOCAL_STYLES, summarise } from '../src/dsp/presets';
 import { renderMix, renderRaw, songLength, type RenderInput } from '../src/dsp/render';
 
@@ -108,6 +109,23 @@ const run = async () => {
     check('beat level leaves the vocal where it was', Math.abs((await vox(100)).did.vocalGainDb - (await vox(34)).did.vocalGainDb) < 0.01, 'same vocal gain at 34 and 100');
     const normal = await renderMix({ ...base, polish: { ...DEFAULT_POLISH, beatLevel: 0 } });
     check('a mix with the beat at 0 stays clean', finite(normal.channels) && normal.truePeakDb <= -0.95, `${normal.lufs.toFixed(1)} LUFS`);
+  }
+  // The vocal is set against what covers it, not the bass: a beat with more bass lifts it less than
+  // its whole level rises, a beat crowded where the words are lifts it more, and the beat ducks while it sings.
+  {
+    const withBeat = (b: Float32Array[]) => renderMix({ ...base, beat: b });
+    const bassy = makeDemoBeat();
+    equalise(bassy, sr, [{ type: 'lowshelf', freq: 120, gain: 9, q: 0.7 }]);
+    const crowded = makeDemoBeat();
+    for (const f of [698.5, 830.6, 1046.5, 1396.9]) for (let h = 1; h <= 6; h++) for (const ch of crowded) for (let i = 0; i < ch.length; i++) ch[i] += (Math.sin((2 * Math.PI * f * h * i) / sr) / h) * 0.08;
+    const [plain, heavy, full] = [await withBeat(beat), await withBeat(bassy), await withBeat(crowded)];
+    const rise = toDb(peakOf(bassy)) - toDb(peakOf(beat));
+    check('a bass-heavy beat lifts the vocal less than its level', heavy.did.vocalGainDb - plain.did.vocalGainDb < 5, `${(heavy.did.vocalGainDb - plain.did.vocalGainDb).toFixed(1)} dB more vocal, beat peak ${rise.toFixed(1)} dB higher`);
+    check('a crowded beat lifts the vocal above it', full.did.vocalGainDb > plain.did.vocalGainDb + 6, `${(full.did.vocalGainDb - plain.did.vocalGainDb).toFixed(1)} dB more vocal`);
+    const melodic = await renderMix({ ...base, polish: { ...DEFAULT_POLISH, style: 'Melodic' } });
+    check('the beat makes room while the vocal sings', plain.did.beatDuckDb > 3 && melodic.did.beatDuckDb > 1 && melodic.did.beatDuckDb < plain.did.beatDuckDb, `Upfront ${plain.did.beatDuckDb.toFixed(1)} dB, Melodic ${melodic.did.beatDuckDb.toFixed(1)} dB`);
+    const noVocal = await renderMix({ ...base, polish: { ...DEFAULT_POLISH, vocalLevel: 0 } });
+    check('no ducking without a vocal', noVocal.did.beatDuckDb === 0 && (await renderMix({ ...base, include: 'instrumental' })).did.beatDuckDb === 0, 'beat left alone');
   }
   const muted = await renderMix({ ...base, polish: { ...DEFAULT_POLISH, vocalLevel: 0 }, include: 'vocals' });
   check('vocal level at 0 is silence', peakOf(muted.channels) === 0, `peak ${peakOf(muted.channels)}`);

@@ -21,6 +21,67 @@ export function lowpass(channels: Float32Array[], sampleRate: number, freq: numb
   for (let i = 0; i < channels.length; i++) channels[i] = filter(channels[i], c);
 }
 
+/**
+ * The part of a signal where words are made out and where a beat can cover them up, about 700 Hz to
+ * 5 kHz, as new arrays, with steep edges for measuring. The bass under it does not hide words; this range does.
+ */
+export function voiceRange(channels: Float32Array[], sampleRate: number): Float32Array[] {
+  const hp = biquad('highpass', 700, sampleRate);
+  const lp = biquad('lowpass', 5000, sampleRate);
+  return channels.map((ch) => filter(filter(filter(filter(ch, hp), hp), lp), lp));
+}
+
+/**
+ * Turns the beat down around 2 kHz, the middle of the range words are heard in, while the vocal is
+ * singing, and lets it back between phrases, so the words have room without the beat sounding dull
+ * the rest of the time. A broad EQ dip whose depth follows the vocal; at no depth the beat is left
+ * exactly as it was. Works in place on `beat`. `key` is the vocal as it is heard in the mix and
+ * `keyBodyDb` how loud it is while singing. Returns the average cut while singing, in dB.
+ */
+export function duck(beat: Float32Array[], key: Float32Array, keyBodyDb: number, sampleRate: number, depthDb: number): number {
+  if (depthDb <= 0.05 || keyBodyDb <= -70) return 0;
+  const n = Math.min(beat[0]?.length ?? 0, key.length);
+  // Quick to close so the first word is clear, slow to open so the beat does not pump between syllables.
+  const attack = Math.exp(-1 / (sampleRate * 0.005));
+  const release = Math.exp(-1 / (sampleRate * 0.2));
+  // Nothing is cut until the vocal is within 20 dB of its usual level, and all of it by 6 dB below.
+  const from = keyBodyDb - 20, span = 14;
+  const floor = Math.pow(10, from / 10);
+  // The dip is worked out again every 32 samples, under a millisecond, which the envelope is far slower than.
+  const block = 32;
+  const state = beat.map(() => ({ x1: 0, x2: 0, y1: 0, y2: 0 }));
+  let env = 0, sum = 0, singing = 0;
+  for (let start = 0; start < n; start += block) {
+    const end = Math.min(n, start + block);
+    for (let i = start; i < end; i++) {
+      const p = key[i] * key[i];
+      env = p > env ? attack * env + (1 - attack) * p : release * env + (1 - release) * p;
+    }
+    const share = env > floor ? Math.min(1, (10 * Math.log10(env) - from) / span) : 0;
+    const cut = depthDb * share;
+    if (share > 0.5) { sum += cut * (end - start); singing += end - start; }
+    if (cut < 0.01) {
+      // No dip: the beat passes as it is, and the filter's memory follows it so the next dip starts cleanly.
+      for (let c = 0; c < beat.length; c++) {
+        const x = beat[c], st = state[c];
+        for (let i = start; i < end; i++) { st.x2 = st.x1; st.x1 = x[i]; st.y2 = st.y1; st.y1 = x[i]; }
+      }
+      continue;
+    }
+    const k = biquad('peaking', 2000, sampleRate, 0.6, -cut);
+    for (let c = 0; c < beat.length; c++) {
+      const x = beat[c], st = state[c];
+      for (let i = start; i < end; i++) {
+        const v = x[i];
+        const y = k.b0 * v + k.b1 * st.x1 + k.b2 * st.x2 - k.a1 * st.y1 - k.a2 * st.y2;
+        st.x2 = st.x1; st.x1 = v; st.y2 = st.y1; st.y1 = y;
+        x[i] = y;
+      }
+    }
+  }
+  return singing ? sum / singing : 0;
+}
+
 /** Feed-forward compressor with a soft knee. Returns the average gain reduction while it was working, in dB. */
 export function compress(channels: Float32Array[], sampleRate: number, comp: Chain['comp']): number {
   const n = channels[0]?.length ?? 0;

@@ -7,13 +7,14 @@
 {
   "name": "mpc-mastering",
   "compatibility_date": "2026-11-13",
-  // The Worker passes listening links (/s/<code>) through to the Convex server; every other path is a static file.
+  // The Worker passes listening links (/s/<code>) through to the Convex server and Send to Suno's calls
+  // (/suno-api/...) through to Suno; every other path is a static file.
   "main": "./worker.js",
   "assets": {
     "directory": "./mobile/dist-site",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/s/*"]
+    "run_worker_first": ["/s/*", "/suno-api/*"]
   },
   // Where the listening pages are served from: the production Convex deployment's site address.
   "vars": { "LINKS_ORIGIN": "https://adjoining-bulldog-168.convex.site" },

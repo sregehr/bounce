@@ -43,13 +43,21 @@ const read = (): Kept => {
   }
 };
 const write = (k: Kept) => localStorage.setItem(KEEP, JSON.stringify(k));
+// The MCP session: whether it has been opened, and the id the server handed out if it did. Both
+// belong to one sign-in, so they are forgotten with it.
+let opened: Promise<unknown> | null = null;
+let session: string | null = null;
 // Tokens from a sign-in that asked for less than Bounce now needs are no use: sign in again.
 const usable = (t?: Tokens) => (t && t.scopes === SCOPES ? t : undefined);
 
 export const sunoSignedIn = () => sunoAvailable && !!usable(read().tokens);
+/** Forgets the user's Suno sign-in on this device. Also run when they sign out of Bounce. */
 export const signOutOfSuno = () => {
+  if (!sunoAvailable) return;
   const { clientId, redirect, scopes } = read();
   write({ clientId, redirect, scopes });
+  opened = null;
+  session = null;
 };
 
 /** Thrown when Suno needs the user to sign in (again) before anything can be sent. */
@@ -124,7 +132,6 @@ async function access(force = false): Promise<string> {
 
 // One JSON-RPC exchange with the MCP server. It may answer as JSON or as a short event stream.
 let nextId = 1;
-let session: string | null = null;
 async function rpc(method: string, params: unknown, retried = false): Promise<unknown> {
   const id = method.startsWith('notifications/') ? undefined : nextId++;
   const headers: Record<string, string> = { Authorization: `Bearer ${await access(retried)}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': PROTOCOL };
@@ -145,11 +152,10 @@ async function rpc(method: string, params: unknown, retried = false): Promise<un
   return answer.result;
 }
 
-let ready: Promise<unknown> | null = null;
 const connect = () =>
-  (ready ??= rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'Bounce', version: '1.0' } })
+  (opened ??= rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'Bounce', version: '1.0' } })
     .then(() => rpc('notifications/initialized', {}))
-    .catch((e) => ((ready = null), Promise.reject(e))));
+    .catch((e) => ((opened = null), Promise.reject(e))));
 
 type ToolResult = { isError?: boolean; structuredContent?: unknown; content?: { type: string; text?: string }[] };
 async function tool<T>(name: string, args: Record<string, unknown>): Promise<T> {

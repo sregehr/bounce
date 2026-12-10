@@ -4,7 +4,8 @@
 // Suno hands back a one-hour upload address and the browser sends the file straight there.
 //
 // Web only for now: the sign-in leaves the page and comes back to /suno, and tokens are kept in
-// this site's storage. Suno's sign-in and MCP endpoints allow requests from the browser.
+// this site's storage. Suno only lets a browser call it from localhost, so the deployed site goes
+// through its own Worker (/suno-api/..., see worker.js), which passes each request on unchanged.
 import { Platform } from 'react-native';
 
 import { encodeWav } from '@/dsp/wav';
@@ -13,9 +14,13 @@ import { LOUDNESS } from './exporting';
 import type { Project } from './model';
 import { getMix } from './studio';
 
-const MCP = 'https://api.suno.com/mcp';
 const RESOURCE = 'https://api.suno.com';
 const AUTH = 'https://studio-api-prod.suno.com/api/v2/external/oauth';
+// Calls straight to Suno from localhost, where it allows them; anywhere else through this site's Worker.
+const direct = () => ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const MCP = () => (direct() ? 'https://api.suno.com/mcp' : '/suno-api/mcp');
+const AUTH_CALLS = () => (direct() ? AUTH : '/suno-api/oauth');
+const uploadAddress = (url: string) => (direct() ? url : `/suno-api/upload?to=${encodeURIComponent(url)}`);
 // What Suno's MCP server checks for: it reads the profile on every call, the upload writes to the
 // library, and completing an upload spends the user's Suno credits.
 const SCOPES = 'api:v0 profile:read library:read library:write credits:spend offline_access';
@@ -65,7 +70,7 @@ async function clientId(): Promise<string> {
   const kept = read();
   const redirect = redirectUri();
   if (kept.clientId && kept.redirect === redirect && kept.scopes === SCOPES) return kept.clientId;
-  const response = await fetch(`${AUTH}/register/`, {
+  const response = await fetch(`${AUTH_CALLS()}/register/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ client_name: 'Bounce', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', scope: SCOPES }),
@@ -87,7 +92,7 @@ export async function startSunoSignIn(back: string) {
 }
 
 async function token(body: Record<string, string>): Promise<Tokens> {
-  const response = await fetch(`${AUTH}/token/`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...body, client_id: await clientId(), resource: RESOURCE }) });
+  const response = await fetch(`${AUTH_CALLS()}/token/`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...body, client_id: await clientId(), resource: RESOURCE }) });
   if (!response.ok) throw new Error(`Suno sign-in failed (${response.status}): ${(await response.text()).slice(0, 200)}`);
   const t = (await response.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
   const tokens = { access: t.access_token, refresh: t.refresh_token, expires: Date.now() + (t.expires_in ?? 3600) * 1000, scopes: SCOPES };
@@ -124,7 +129,7 @@ async function rpc(method: string, params: unknown, retried = false): Promise<un
   const id = method.startsWith('notifications/') ? undefined : nextId++;
   const headers: Record<string, string> = { Authorization: `Bearer ${await access(retried)}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': PROTOCOL };
   if (session) headers['Mcp-Session-Id'] = session;
-  const response = await fetch(MCP, { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', method, params, ...(id === undefined ? {} : { id }) }) });
+  const response = await fetch(MCP(), { method: 'POST', headers, body: JSON.stringify({ jsonrpc: '2.0', method, params, ...(id === undefined ? {} : { id }) }) });
   if (response.status === 401 && !retried) return rpc(method, params, true);
   if (response.status === 401) throw (signOutOfSuno(), new SunoSignIn());
   if (!response.ok && response.status !== 202) throw new Error(`Suno answered ${response.status}: ${(await response.text()).slice(0, 200)}`);
@@ -196,8 +201,8 @@ export async function sendToSuno(project: Project, onStage?: (stage: string) => 
   onStage?.('Asking Suno for a place');
   const started = await tool<{ id: string; upload_url: string }>('audio-upload-create', { title: project.name.slice(0, 256) });
   onStage?.('Uploading');
-  const put = await fetch(started.upload_url, { method: 'PUT', body: file });
-  if (!put.ok) throw new Error(`The upload to Suno failed (${put.status}). Try again.`);
+  const put = await fetch(uploadAddress(started.upload_url), { method: 'PUT', body: file });
+  if (!put.ok) throw new Error(`The upload to Suno failed (${put.status}): ${(await put.text()).slice(0, 200)}`);
   onStage?.('Handing it to Suno');
   await tool('audio-upload-complete', { id: started.id });
   onStage?.('Suno is checking it');

@@ -342,17 +342,14 @@ async function onboarding() {
   await expectText('Tap to record', 'the microphone connects on the mic screen', 10000);
   log(!/What do you go by/.test(await text()), 'the name is not asked for before there is a take');
 
-  // Timing starts from an estimate; the check is one tap from the mic screen, as a sheet over it.
-  await expectText(/Estimated, \d+ ms/, 'the mic screen shows the timing estimate and offers the check');
+  // Timing starts from an estimate; the check is one tap from the mic screen, on its Mic and timing page.
+  await expectText(/\d+ ms, estimated · Check it/, 'the mic screen shows the timing estimate and offers the check');
   await shot('03-mic-timing-row');
-  await tap('Timing.', { exact: false });
-  await expectText('Sound check', 'the setup sheet opens from the mic screen');
-  await expectText('Connected', 'input connects');
+  await tap('Mic and timing', { exact: false });
+  await expectText('Play the clicks', 'the mic and timing controls open from the mic screen');
   await sleep(1200);
   await shot('03-soundcheck');
-  await tap('Continue');
-  await expectText('Line up your takes');
-  await expectText(/An estimate for .+\./, 'the timing step starts from an estimate for the connected setup');
+  await expectText(/An estimate for .+\./, 'the timing starts from an estimate for the connected setup');
   await shot('04a-timing-estimate');
   await tap('Play the clicks');
   await expectText(/Heard all the clicks|clicks came back/i, 'latency check finishes', 12000);
@@ -382,14 +379,14 @@ async function onboarding() {
     await sleep(40);
     await page.mouse.up();
   }
-  await expectText(/Measured from \d of 8 taps/, 'tapping the circle on each click sets the timing', 12000);
-  log(await showing('Done'), 'with a measured figure, Done is the button that leads');
-  await tap('Run it again');
-  await expectText(/Heard all the clicks|clicks came back/i, 'the click check still runs afterwards', 12000);
+  await expectText(/Measured \d+ ms from \d taps/, 'tapping the circle on each click sets the timing', 12000);
+  log(/Measured for /.test(await text()) && (await showing('Use the estimate')), 'with a measured figure, the estimate is a tap away');
+  await tap('Play the clicks');
+  await expectText(/Measured \d+ ms from \d+ clicks|clicks came back/, 'the click check still runs afterwards', 12000);
 
   await sleep(300); // the check clears its busy state a moment after the result shows
-  (await tap('Done', { optional: true })) || (await tap('Use the estimate'));
-  await expectText('Tap to record', 'the setup sheet closes back to the mic screen', 10000);
+  await tap('Back to recording');
+  await expectText('Tap to record', 'the mic and timing page goes back to the mic screen', 10000);
 
   // The producer's name is kept on the profile; the artist's is asked for after the first take.
   await page.goto(BASE + '/profile', { waitUntil: 'networkidle2', timeout: 120000 });
@@ -1152,9 +1149,10 @@ async function library() {
     await shot('24-mic-lyrics');
     await tap('Record');
   }
-  // On the mic no longer holds the microphone or a count-in switch: it points at Settings, and every take counts in.
+  // On the mic holds who is recording, not the microphone or a count-in switch: the microphone is on the record page's Mic and timing row, and every take counts in.
   await openSetup();
-  await expectText('Set once for this device, in Settings', 'On the mic points to Settings for the microphone');
+  await expectText('On the mic:', 'On the mic opens');
+  log(!/Fake Default Audio Input|Connect a microphone|Play the clicks/.test(await text()), 'and leaves the microphone to the Mic and timing row');
   log(!/clicks before recording starts/.test(await text()), 'and has no count-in switch: every take counts in');
   await closeSetup();
   await tap('Home');
@@ -1279,11 +1277,10 @@ async function library() {
   // Artists: picking who is on the mic starts a session, and a song that is no one's becomes theirs.
   await tap('Freestyle over Basement tape');
   await openSetup();
-  await expectText('On the mic: no one picked', 'the mic screen says no one has been picked yet', 10000);
-  await tap('Pick');
-  await type('New artist name', 'Jay Oh');
-  await tap('Add');
-  await expectText('On the mic: Jay Oh', 'an artist is added and picked for the session');
+  await expectText('On the mic: no one yet', 'the mic screen says no one has been picked yet', 10000);
+  await type('Who is on the mic', 'Jay Oh');
+  await page.keyboard.press('Enter');
+  await expectText('On the mic: Jay Oh', 'an artist is typed in and picked for the session');
   await shot('28b-on-the-mic');
   // Their vocal sound is saved from the Mix page, next to the preset.
   await tap('Mix');
@@ -1329,11 +1326,9 @@ async function library() {
   await swipeLeft('Take 3');
   await tap('Delete take 3');
   await expectText('1 take', 'and can be deleted like any other');
-  // The artist has a profile, with their songs and their sound on it.
+  // Artists are names typed where they are used, with no list of them in Profile; their sound is kept by name, from the Mix page (above).
   await page.goto(BASE + '/profile', { waitUntil: 'networkidle2' });
-  await expectText('Artists you record', 'Profile lists the artists recorded here', 20000);
-  await expectText(/1 song · Vocal sound saved/, 'with their songs and the vocal sound saved for them');
-  await shot('28e-artists');
+  log(!/Artists you record/i.test(await text()), 'Profile keeps no list of artists');
   await page.goto(BASE + '/', { waitUntil: 'networkidle2' });
   await expectText('Basement tape', 'Home opens again', 20000);
   await tap('Open Basement tape');

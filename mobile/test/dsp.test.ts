@@ -1,6 +1,7 @@
 import { detectKey, detectTempo, measureVoice, strongestStretch, tonalBalance } from '../src/dsp/analysis';
-import { finalise, integratedLufs, limit, peakOf, reduceNoise, toDb, trimRange, truePeakDb, wavePeaks, rmsDb } from '../src/dsp/core';
+import { biquad, filter, finalise, integratedLufs, limit, peakOf, reduceNoise, toDb, trimRange, truePeakDb, wavePeaks, rmsDb } from '../src/dsp/core';
 import { DEMO, makeDemoBeat } from '../src/dsp/demoBeat';
+import { duck } from '../src/dsp/effects';
 import { m4aTags } from '../src/dsp/tags';
 import { encodeWav, parseWav } from '../src/dsp/wav';
 import { analyseClaps, analyseClicks, analyseTaps, makeClickTrain, TAPS, tapTrainSeconds } from '../src/dsp/latency';
@@ -154,6 +155,27 @@ for (let k = 0; k < TAPS.count; k++) {
 const clapped = analyseClaps(room, 48000);
 check('clap-along timing', clapped.matched === 8 && clapped.medianMs !== null && near(clapped.medianMs, 230, 15), `${clapped.medianMs?.toFixed(0)} ms from ${clapped.matched} claps`);
 check('clap-along in a quiet room', analyseClaps(room.map((_, i) => 0.004 * Math.sin(i)), 48000).medianMs === null, 'not used');
+
+// Ducking: the beat's voice range goes down while the vocal sings and is left exactly as it was between phrases.
+{
+  const n = sr * 2;
+  const beatL = new Float32Array(n), beatR = new Float32Array(n), key = new Float32Array(n);
+  let s2 = 11;
+  const noise = () => ((s2 = (s2 * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  for (let i = 0; i < n; i++) { beatL[i] = 0.2 * noise(); beatR[i] = 0.2 * noise(); }
+  // The vocal sings for the first half second only.
+  for (let i = 0; i < sr * 0.5; i++) key[i] = 0.3 * Math.sin((2 * Math.PI * 220 * i) / sr);
+  const original = [beatL.slice(), beatR.slice()];
+  const cut = duck([beatL, beatR], key, toDb(0.3 / Math.SQRT2), sr, 4);
+  // Measured in a narrow band at the middle of the dip, where all of it should be heard.
+  const narrow = (x: Float32Array) => { const hp = biquad('highpass', 1800, sr), lp = biquad('lowpass', 2200, sr); return [filter(filter(filter(filter(x, hp), hp), lp), lp)]; };
+  const drop = rmsDb(narrow(original[0].subarray(sr * 0.1, sr * 0.45))) - rmsDb(narrow(beatL.subarray(sr * 0.1, sr * 0.45)));
+  let untouched = true;
+  for (let i = Math.round(sr * 1.6); i < n; i++) if (beatL[i] !== original[0][i] || beatR[i] !== original[1][i]) { untouched = false; break; }
+  check('ducking makes room while singing', cut > 3.4 && cut <= 4 && near(drop, cut, 0.5), `cut ${cut.toFixed(1)} dB, beat ${drop.toFixed(1)} dB lower around 2 kHz`);
+  check('ducking lets the beat back between phrases', untouched, untouched ? 'beat unchanged a second after the vocal stops' : 'beat still changed');
+  check('ducking with no vocal does nothing', duck([original[0].slice()], new Float32Array(n), -180, sr, 4) === 0, 'no cut');
+}
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

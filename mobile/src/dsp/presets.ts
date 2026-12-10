@@ -48,8 +48,11 @@ export const DEFAULT_ROOM_CUT = 50;
 /** The reverb a vocal style comes with, on the same 0–100 scale as the slider. */
 export const styleReverb = (style: VocalStyle) => Math.round(vocalExtras(style).reverb * 300);
 
-/** Extras that go with a vocal style but are not part of the editable chain. */
-export type VocalExtras = { reverb: number; saturation: number; lift: number };
+/**
+ * Extras that go with a vocal style but are not part of the editable chain. `duck` is how far the
+ * beat's voice range is turned down while the vocal is singing, in dB.
+ */
+export type VocalExtras = { reverb: number; saturation: number; lift: number; duck: number };
 
 const round1 = (v: number) => Math.round(v * 10) / 10;
 
@@ -84,16 +87,17 @@ export function autoVocalChain(stats: VoiceStats, style: VocalStyle): Chain {
 
 export function vocalExtras(style: VocalStyle): VocalExtras {
   return {
-    Upfront: { reverb: 0.05, saturation: 0.08, lift: 2 },
-    Melodic: { reverb: 0.2, saturation: 0.04, lift: 0.5 },
-    Dark: { reverb: 0.14, saturation: 0.18, lift: -0.5 },
-    Gritty: { reverb: 0.03, saturation: 0.55, lift: 1.5 },
+    Upfront: { reverb: 0.05, saturation: 0.08, lift: 2, duck: 4 },
+    Melodic: { reverb: 0.2, saturation: 0.04, lift: 0.5, duck: 2.5 },
+    Dark: { reverb: 0.14, saturation: 0.18, lift: -0.5, duck: 3 },
+    Gritty: { reverb: 0.03, saturation: 0.55, lift: 1.5, duck: 4.5 },
   }[style];
 }
 
 /**
- * The beat's chain: nearly transparent, with a little room carved out when there is a vocal on top.
- * A beat sound other than Auto leans it one way from there.
+ * The beat's chain: nearly transparent, with a little mud taken out when there is a vocal on top.
+ * Room for the words is made while the vocal sings, by `duck`, not here. A beat sound other than Auto
+ * leans it one way from there.
  */
 export function autoBeatChain(beatRmsDb: number, hasVocal: boolean, style: BeatStyle = 'Auto'): Chain {
   // `squeeze` is how far below its usual place the compressor starts, in dB, with that much of the level given back.
@@ -111,7 +115,7 @@ export function autoBeatChain(beatRmsDb: number, hasVocal: boolean, style: BeatS
     eq: [
       { type: 'lowshelf', freq: 90, gain: shape.low, q: 0.7 },
       { type: 'peaking', freq: 350, gain: (hasVocal ? -1 : 0) + shape.mud, q: 1.4 },
-      { type: 'peaking', freq: 3200, gain: (hasVocal ? -1.5 : 0) + shape.presence, q: 0.9 },
+      { type: 'peaking', freq: 3200, gain: shape.presence, q: 0.9 },
       { type: 'highshelf', freq: 10000, gain: shape.air, q: 0.7 },
     ],
     comp: { threshold: clamp(Math.round(beatRmsDb + 8 - shape.squeeze), -36, -2), ratio: shape.ratio, attack: shape.attack, release: shape.release, makeup: round1(shape.squeeze * (1 - 1 / shape.ratio) * 0.5) },

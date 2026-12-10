@@ -348,7 +348,7 @@ export function ChainEditor({ project, song }: { project: Project; song: Pick<Re
         {preset && <Btn kind="outline" label="Use my preset" style={{ flex: 1 }} onPress={() => commit(preset)} />}
       </View>
       {/* A name that has only been typed gets its sound kept the first time it is saved. */}
-      {!artist && named && <Btn kind="outline" label={`Save for ${named}`} style={{ flex: 0 }} onPress={() => void ((kept) => kept && setArtistSound(kept.id, chain, project.polish.style))(saveArtist(named))} />}
+      {!artist && !!named && <Btn kind="outline" label={`Save for ${named}`} style={{ flex: 0 }} onPress={() => void ((kept) => kept && setArtistSound(kept.id, chain, project.polish.style))(saveArtist(named))} />}
       {artist && (
         <View style={[s.row, { gap: 10 }]}>
           <Btn kind="outline" label={artist.chain && JSON.stringify(artist.chain) === JSON.stringify(chain) ? `Saved for ${artist.name}` : `Save for ${artist.name}`} style={{ flex: 1 }} onPress={() => setArtistSound(artist.id, chain, project.polish.style)} />

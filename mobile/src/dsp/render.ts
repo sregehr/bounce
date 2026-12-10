@@ -1,6 +1,6 @@
 import { measureVoice, tonalBalance, type VoiceStats } from './analysis';
-import { clamp, finaliseGently, fromDb, integratedLufs, peakOf, reduceNoise, rmsDb, toDb, truePeakDb, type Stereo } from './core';
-import { doubleTrack, echo, highpass, lowpass, reverb, runChain, saturate, wobble } from './effects';
+import { biquad, clamp, filter, finaliseGently, fromDb, integratedLufs, peakOf, reduceNoise, rmsDb, toDb, truePeakDb, type Stereo } from './core';
+import { doubleTrack, duck, echo, highpass, lowpass, reverb, runChain, saturate, voiceRange, wobble } from './effects';
 import { autoBeatChain, autoVocalChain, DEFAULT_ROOM_CUT, LEVEL_REST, masterPlan, styleReverb, vocalExtras, type Chain, type MasterPlan, type MasterSettings, type Polish, type Send, type Space } from './presets';
 
 export type RenderInput = {
@@ -37,7 +37,8 @@ export type RenderInput = {
 };
 
 type VocalStage = { bus: Stereo; chain: Chain; voice: VoiceStats; noiseReduced: boolean; body: number; layers: { bus: Stereo; body: number; level: number; pan: number }[] };
-type BeatStage = { bus: Stereo; chain: Chain; level: number };
+/** `seat` is the level the vocal is set against (see `seatFor`). */
+type BeatStage = { bus: Stereo; chain: Chain; level: number; seat: number };
 export type StageCache = { vocalKey?: string; vocal?: VocalStage; beatKey?: string; beat?: BeatStage };
 
 export type RenderOutput = {
@@ -50,7 +51,8 @@ export type RenderOutput = {
   chains: { vocal: Chain | null; beat: Chain; master: Chain };
   note: string;
   voice: VoiceStats | null;
-  did: { noiseReduced: boolean; vocalGainDb: number; limiterDb: number };
+  /** `beatDuckDb` is how far the beat's voice range was turned down while the vocal sang. */
+  did: { noiseReduced: boolean; vocalGainDb: number; limiterDb: number; beatDuckDb: number };
 };
 
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -136,6 +138,28 @@ function addSpace(bus: Stereo, source: Float32Array | (() => Float32Array), send
   }
   if (wet > 0) addInto(bus, reverb(feed, input.sampleRate), wet);
   if (repeats > 0) addInto(bus, echo(feed, input.sampleRate, echoFrames(input)), repeats * 0.7);
+}
+
+/**
+ * How far a typical beat's voice range and everything above its bass sit below the whole of it, in dB.
+ * Measured on noise shaped to the master's hip-hop reference curve.
+ */
+const TYPICAL_VOICE_RANGE = -7.7;
+const TYPICAL_ABOVE_BASS = -3.7;
+
+/**
+ * The level the vocal is set against. The whole beat's level overstates a beat heavy in bass, which
+ * hardly covers a voice, and understates a busy one, so the bass counts for half, and a beat whose
+ * voice range is fuller than usual raises the vocal to stay above it. On a typical beat all three
+ * agree, and it is the beat's whole level.
+ */
+function seatFor(beat: Stereo, sampleRate: number): number {
+  const whole = rmsDb(beat);
+  if (whole <= -70) return whole;
+  const hp = biquad('highpass', 200, sampleRate);
+  const aboveBass = rmsDb(beat.map((ch) => filter(filter(ch, hp), hp))) - TYPICAL_ABOVE_BASS;
+  const crowding = rmsDb(voiceRange(beat, sampleRate)) - TYPICAL_VOICE_RANGE;
+  return clamp(Math.max((whole + aboveBass) / 2, crowding), whole - 6, whole + 6);
 }
 
 const monoOf = (bus: Stereo) => {
@@ -225,7 +249,7 @@ export async function renderMix(input: RenderInput, onStage?: (stage: string) =>
     const bus: Float32Array[] = [beat[0], beat[1]];
     runChain(bus, sr, chain);
     addSpace([bus[0], bus[1]], () => monoOf([bus[0], bus[1]]), input.space?.beat, input, true);
-    beatStage = { bus: [bus[0], bus[1]], chain, level: rmsDb(bus) };
+    beatStage = { bus: [bus[0], bus[1]], chain, level: rmsDb(bus), seat: seatFor([bus[0], bus[1]], sr) };
     if (cache && keys) {
       cache.beatKey = keys.beat;
       cache.beat = beatStage;
@@ -235,10 +259,10 @@ export async function renderMix(input: RenderInput, onStage?: (stage: string) =>
   const beatBus = beatStage.bus;
   const beatChain = beatStage.chain;
 
-  // Sit the voice a little above the beat. The automatic balance is limited on its own, so that a
+  // Sit the voice a little above the beat, as the beat is heard (see `seatFor`). The automatic balance is limited on its own, so that a
   // quiet take that needs all of that lift still leaves the slider its full travel.
   let vocalGainDb = 0;
-  if (vocal && vocal.body > -70) vocalGainDb = clamp(beatStage.level + 3 + vocalExtras(input.polish.style).lift - vocal.body, -24, 24);
+  if (vocal && vocal.body > -70) vocalGainDb = clamp(beatStage.seat + 3 + vocalExtras(input.polish.style).lift - vocal.body, -24, 24);
   // Then the vocal level slider, shaped like a fader: 68 is the automatic balance, 100 is about
   // 7 dB above it, half way down is 12 dB below, and the bottom is silence. It moves the whole
   // vocal stack: the lead and every layer on it.
@@ -267,13 +291,18 @@ export async function renderMix(input: RenderInput, onStage?: (stage: string) =>
   for (const layer of vocal?.layers ?? []) {
     const at = clamp(layer.level, 0, 100);
     if (at <= 0 || fader <= 0 || layer.body <= -70) continue;
-    const gain = fader * fromDb(clamp(beatStage.level + 3 + vocalExtras(input.polish.style).lift - layer.body, -24, 24) + 40 * Math.log10(at / 68));
+    const gain = fader * fromDb(clamp(beatStage.seat + 3 + vocalExtras(input.polish.style).lift - layer.body, -24, 24) + 40 * Math.log10(at / 68));
     const angle = ((clamp(layer.pan, -100, 100) + 100) / 200) * (Math.PI / 2);
     const left = gain * Math.cos(angle) * Math.SQRT2, right = gain * Math.sin(angle) * Math.SQRT2;
     for (let i = 0; stack && i < length; i++) {
       stack[0][i] += layer.bus[0][i] * left;
       stack[1][i] += layer.bus[1][i] * right;
     }
+  }
+  // Make room for the words: while the vocal sings, the beat is turned down where they are heard.
+  let beatDuckDb = 0;
+  if (vocal && stack && include === 'mix' && fader > 0 && vocal.body > -70) {
+    beatDuckDb = duck(full, monoOf(stack), vocal.body + vocalGainDb, sr, vocalExtras(input.polish.style).duck);
   }
   if (stack) addInto(full, stack);
   addSpace(full, () => monoOf(full), input.space?.master, input, true);
@@ -320,7 +349,7 @@ export async function renderMix(input: RenderInput, onStage?: (stage: string) =>
     chains: { vocal: vocal?.chain ?? null, beat: beatChain, master: masterChain },
     note: plan.note,
     voice: vocal?.voice ?? null,
-    did: { noiseReduced: !!vocal?.noiseReduced, vocalGainDb, limiterDb },
+    did: { noiseReduced: !!vocal?.noiseReduced, vocalGainDb, limiterDb, beatDuckDb },
   };
 }
 

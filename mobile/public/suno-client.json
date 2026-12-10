@@ -1,0 +1,12 @@
+{
+  "client_id": "https://bounce.stefanstudio.com/suno-client.json",
+  "client_name": "Bounce",
+  "client_uri": "https://bounce.stefanstudio.com",
+  "logo_uri": "https://bounce.stefanstudio.com/icon-512.png",
+  "policy_uri": "https://bounce.stefanstudio.com/privacy",
+  "redirect_uris": ["https://bounce.stefanstudio.com/suno"],
+  "grant_types": ["authorization_code", "refresh_token"],
+  "response_types": ["code"],
+  "token_endpoint_auth_method": "none",
+  "scope": "api:v0 profile:read library:read library:write credits:spend offline_access"
+}

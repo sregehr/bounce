@@ -10,7 +10,7 @@ import { activeTake, patchProject, useLibrary, useProject } from '@/data/store';
 import { artistOf } from '@/data/songs';
 import { linkNotes, linksAvailable, makeLink, removeLink, type Note } from '@/data/shares';
 import { useSong } from '@/data/song';
-import { sendToSuno, signOutOfSuno, startSunoSignIn, sunoAvailable, sunoSignedIn, SunoSignIn } from '@/data/suno';
+import { sendToSuno, signOutOfSuno, startSunoSignIn, sunoAvailable, sunoCredits, sunoSignedIn, SunoSignIn, type SunoSent } from '@/data/suno';
 import { aacSupported } from '@/dsp/aac';
 import { stopTransport } from '@/engine/engine';
 import { Btn, Card, Chip, Disclosure, Eyebrow, Field, Foot, Muted, Option, RoundPlay, RowLink, Screen, TopBar, Txt, s } from '@/ui/kit';
@@ -67,7 +67,9 @@ function Export() {
   const params = useLocalSearchParams<{ suno?: string }>();
   const suno = useTask();
   const [sunoStage, setSunoStage] = useState('');
-  const [sunoSent, setSunoSent] = useState<{ id: string; ready: boolean } | null>(null);
+  const [sunoSent, setSunoSent] = useState<SunoSent | null>(null);
+  // The user's Suno credits left, shown before a send. Read when the row opens.
+  const [sunoLeft, setSunoLeft] = useState<number | null>(null);
   const [sunoOpen, setSunoOpen] = useState(params.suno === 'send');
   const [signedIn, setSignedIn] = useState(sunoSignedIn);
   const toSuno = () =>
@@ -77,7 +79,9 @@ function Export() {
       setSunoSent(null);
       song.pause();
       try {
-        setSunoSent(await sendToSuno(project, setSunoStage));
+        const sent = await sendToSuno(project, setSunoStage);
+        setSunoSent(sent);
+        if (sent.left !== null) setSunoLeft(sent.left);
       } catch (e) {
         if (!(e instanceof SunoSignIn)) throw e;
         setSignedIn(false);
@@ -86,6 +90,15 @@ function Export() {
         setSunoStage('');
       }
     });
+  useEffect(() => {
+    if (!sunoOpen || !signedIn || sunoLeft !== null) return;
+    let live = true;
+    sunoCredits().then(
+      (left) => live && setSunoLeft(left),
+      () => live && setSignedIn(false),
+    );
+    return () => void (live = false);
+  }, [sunoOpen, signedIn, sunoLeft]);
   const resumed = useRef(false);
   useEffect(() => {
     if (params.suno !== 'send' || !project || resumed.current) return;
@@ -287,10 +300,15 @@ function Export() {
   const sunoPart = sunoAvailable && (
     <View style={{ gap: 8 }}>
       <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Puts this song, loud as for posting, into your Suno library, where you can cover, extend or remix it. Suno charges credits for each upload.'}</Muted>
+      {signedIn && (sunoSent?.used != null || sunoLeft !== null) && (
+        <Txt size={13} w="medium" color={C.muted}>
+          {[sunoSent?.used != null ? `Used ${plural(sunoSent.used, 'credit')}` : null, sunoLeft !== null ? `${sunoLeft.toLocaleString()} Suno credits left` : null].filter(Boolean).join(' · ')}
+        </Txt>
+      )}
       <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>
         <Chip label={suno.busy ? `${sunoStage || 'Working'}…` : sunoSent ? 'Send it again' : signedIn ? 'Send to Suno' : 'Sign in and send to Suno'} on={!sunoSent} onPress={() => void toSuno()} style={{ paddingHorizontal: 16 }} />
         {sunoSent && !suno.busy && <Chip label="Open in Suno" onPress={() => void Linking.openURL(`https://suno.com/song/${sunoSent.id}`)} style={{ paddingHorizontal: 16, borderColor: C.text }} />}
-        {signedIn && !suno.busy && <Chip label="Sign out of Suno" onPress={() => (signOutOfSuno(), setSignedIn(false), setSunoSent(null))} style={{ paddingHorizontal: 16 }} />}
+        {signedIn && !suno.busy && <Chip label="Sign out of Suno" onPress={() => (signOutOfSuno(), setSignedIn(false), setSunoSent(null), setSunoLeft(null))} style={{ paddingHorizontal: 16 }} />}
       </View>
       {suno.error && (
         <Txt size={13} color={C.recText}>

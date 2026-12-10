@@ -161,6 +161,20 @@ async function tool<T>(name: string, args: Record<string, unknown>): Promise<T> 
 }
 
 type Clip = { id: string; status: string; error?: string | null };
+type Usage = { suno_account?: { credits_remaining?: number } };
+
+/** The user's Suno credits left, or null when Suno would not say. */
+export async function sunoCredits(): Promise<number | null> {
+  try {
+    const left = (await tool<Usage>('account-usage', {})).suno_account?.credits_remaining;
+    return typeof left === 'number' ? left : null;
+  } catch (e) {
+    if (e instanceof SunoSignIn) throw e;
+    return null;
+  }
+}
+
+export type SunoSent = { id: string; ready: boolean; used: number | null; left: number | null };
 
 /** How long to wait for Suno to finish with an upload before saying it is still working on it. */
 const PATIENCE = 120_000;
@@ -169,10 +183,12 @@ const PATIENCE = 120_000;
  * Renders the song loud, as for posting, and puts it in the user's Suno library. Suno then works
  * on it: it checks the audio, including for copyright, and transcribes the lyrics from the vocals.
  * Waits for that, and throws Suno's reason if it turns the song down. `ready` is false when Suno
- * was still working on it after two minutes.
+ * was still working on it after two minutes. Suno does not say what an upload costs, so the
+ * credits are read before and after: `used` is the difference, or null if either read failed.
  */
-export async function sendToSuno(project: Project, onStage?: (stage: string) => void): Promise<{ id: string; ready: boolean }> {
+export async function sendToSuno(project: Project, onStage?: (stage: string) => void): Promise<SunoSent> {
   await access();
+  const before = await sunoCredits();
   onStage?.('Rendering the song');
   const mix = await getMix(project, { targetLufs: LOUDNESS.loud });
   // No type on the file: the upload address is signed for the bytes alone, as `curl -T` sends them.
@@ -185,11 +201,13 @@ export async function sendToSuno(project: Project, onStage?: (stage: string) => 
   onStage?.('Handing it to Suno');
   await tool('audio-upload-complete', { id: started.id });
   onStage?.('Suno is checking it');
-  for (const until = Date.now() + PATIENCE; Date.now() < until; ) {
+  let ready = false;
+  for (const until = Date.now() + PATIENCE; Date.now() < until && !ready; ) {
     await new Promise((done) => setTimeout(done, 3000));
     const clip = await tool<Clip>('audio-retrieve', { id: started.id });
-    if (clip.status === 'complete') return { id: started.id, ready: true };
     if (clip.status === 'error') throw new Error(clip.error ? `Suno turned it down: ${clip.error}.` : 'Suno could not take this song.');
+    ready = clip.status === 'complete';
   }
-  return { id: started.id, ready: false };
+  const left = await sunoCredits();
+  return { id: started.id, ready, used: before !== null && left !== null ? before - left : null, left };
 }

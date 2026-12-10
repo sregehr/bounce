@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Redirect } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
 import { creditsOf, exportFiles, fileBase, LOUDNESS } from '@/data/exporting';
 import { canShareFiles, oneFile, saveFiles, shareFiles, type OutFile } from '@/data/files';
@@ -10,6 +10,7 @@ import { activeTake, patchProject, useLibrary, useProject } from '@/data/store';
 import { artistOf } from '@/data/songs';
 import { linkNotes, linksAvailable, makeLink, removeLink, type Note } from '@/data/shares';
 import { useSong } from '@/data/song';
+import { sendToSuno, signOutOfSuno, startSunoSignIn, sunoAvailable, sunoCredits, sunoSignedIn, SunoSignIn, type SunoSent } from '@/data/suno';
 import { aacSupported } from '@/dsp/aac';
 import { stopTransport } from '@/engine/engine';
 import { Btn, Card, Chip, Disclosure, Eyebrow, Field, Foot, Muted, Option, RoundPlay, RowLink, Screen, TopBar, Txt, s } from '@/ui/kit';
@@ -61,6 +62,52 @@ function Export() {
     if (rate) void aacSupported(rate).then((ok) => live && setSmall(ok));
     return () => void (live = false);
   }, [rate]);
+
+  // Send to Suno (spike). A first send signs in at Suno and comes back here with ?suno=send, which carries on.
+  const params = useLocalSearchParams<{ suno?: string }>();
+  const suno = useTask();
+  const [sunoStage, setSunoStage] = useState('');
+  const [sunoSent, setSunoSent] = useState<SunoSent | null>(null);
+  // The user's Suno credits left, shown before a send. Read when the row opens.
+  const [sunoLeft, setSunoLeft] = useState<number | null>(null);
+  const [sunoOpen, setSunoOpen] = useState(params.suno === 'send');
+  const [signedIn, setSignedIn] = useState(sunoSignedIn);
+  const toSuno = () =>
+    project &&
+    !suno.busy &&
+    suno.run(async () => {
+      setSunoSent(null);
+      song.pause();
+      try {
+        const sent = await sendToSuno(project, setSunoStage);
+        setSunoSent(sent);
+        if (sent.left !== null) setSunoLeft(sent.left);
+      } catch (e) {
+        if (!(e instanceof SunoSignIn)) throw e;
+        setSignedIn(false);
+        await startSunoSignIn('/export');
+      } finally {
+        setSunoStage('');
+      }
+    });
+  useEffect(() => {
+    if (!sunoOpen || !signedIn || sunoLeft !== null) return;
+    let live = true;
+    sunoCredits().then(
+      (left) => live && setSunoLeft(left),
+      () => live && setSignedIn(false),
+    );
+    return () => void (live = false);
+  }, [sunoOpen, signedIn, sunoLeft]);
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (params.suno !== 'send' || !project || resumed.current) return;
+    resumed.current = true;
+    setSignedIn(sunoSignedIn());
+    router.setParams({ suno: undefined });
+    void toSuno();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.suno, project]);
 
   if (!project || !choice) return <Redirect href="/" />;
 
@@ -250,6 +297,27 @@ function Export() {
       </View>
   );
 
+  const sunoPart = sunoAvailable && (
+    <View style={{ gap: 8 }}>
+      <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Puts this song, loud as for posting, into your Suno library, where you can cover, extend or remix it. Sending is free; Suno charges credits only for what you make from it there.'}</Muted>
+      {signedIn && (sunoSent?.used != null || sunoLeft !== null) && (
+        <Txt size={13} w="medium" color={C.muted}>
+          {[sunoSent?.used ? `Used ${plural(sunoSent.used, 'credit')}` : null, sunoLeft !== null ? `${sunoLeft.toLocaleString()} Suno credits left` : null].filter(Boolean).join(' · ')}
+        </Txt>
+      )}
+      <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>
+        <Chip label={suno.busy ? `${sunoStage || 'Working'}…` : sunoSent ? 'Send it again' : signedIn ? 'Send to Suno' : 'Sign in and send to Suno'} on={!sunoSent} onPress={() => void toSuno()} style={{ paddingHorizontal: 16 }} />
+        {sunoSent && !suno.busy && <Chip label="Open in Suno" onPress={() => void Linking.openURL(`https://suno.com/song/${sunoSent.id}`)} style={{ paddingHorizontal: 16, borderColor: C.text }} />}
+        {signedIn && !suno.busy && <Chip label="Sign out of Suno" onPress={() => (signOutOfSuno(), setSignedIn(false), setSunoSent(null), setSunoLeft(null))} style={{ paddingHorizontal: 16 }} />}
+      </View>
+      {suno.error && (
+        <Txt size={13} color={C.recText}>
+          {suno.error}
+        </Txt>
+      )}
+    </View>
+  );
+
   // Who did what and who gets what. It is written into the files, and a split sheet to sign can go out with them.
   const setCredits = (next: Credit[]) => (setDone(null), setReady(null), patchProject(project.id, { credits: next }, false));
   const editCredit = (i: number, patch: Partial<Credit>) => setCredits(credits.map((c, j) => (j === i ? { ...c, ...patch } : c)));
@@ -330,6 +398,11 @@ function Export() {
       {linksAvailable && (
         <Disclosure title="Listening link" summary={link ? (notes.length ? plural(notes.length, 'note') : 'On') : 'Off'} open={linkOpen} onToggle={() => setLinkOpen(!linkOpen)}>
           <View style={{ paddingBottom: 14 }}>{listening}</View>
+        </Disclosure>
+      )}
+      {sunoAvailable && (
+        <Disclosure title="Send to Suno" summary={sunoSent ? 'Sent' : suno.busy ? 'Sending' : signedIn ? 'Signed in' : 'Off'} open={sunoOpen} onToggle={() => setSunoOpen(!sunoOpen)}>
+          <View style={{ paddingBottom: 14 }}>{sunoPart}</View>
         </Disclosure>
       )}
       <Disclosure title="Credits and splits" summary={credits.length ? plural(credits.length, 'person', 'people') : 'None'} open={splitsOpen} onToggle={() => setSplitsOpen(!splitsOpen)} last>

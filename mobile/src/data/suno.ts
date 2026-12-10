@@ -73,8 +73,16 @@ const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replac
 const random = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const challenge = async (verifier: string) => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 
-/** Bounce's client id with Suno, registered once per site address. */
+// On the live site Bounce's client id is the address of a document it publishes
+// (public/suno-client.json), so Suno's consent screen shows one Bounce with its name, icon and
+// privacy page. Keep that document's scope and redirect in step with SCOPES and RETURN_PATH.
+const SITE = 'https://bounce.stefanstudio.com';
+const CLIENT_DOCUMENT = `${SITE}/suno-client.json`;
+
+/** Bounce's client id with Suno: the published document on the live site; anywhere else (Suno
+ * cannot read a document there) registered once per site address. */
 async function clientId(): Promise<string> {
+  if (window.location.origin === SITE) return CLIENT_DOCUMENT;
   const kept = read();
   const redirect = redirectUri();
   if (kept.clientId && kept.redirect === redirect && kept.scopes === SCOPES) return kept.clientId;

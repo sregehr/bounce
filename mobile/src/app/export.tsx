@@ -299,10 +299,10 @@ function Export() {
 
   const sunoPart = sunoAvailable && (
     <View style={{ gap: 8 }}>
-      <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Puts this song, loud as for posting, into your Suno library, where you can cover, extend or remix it. Suno charges credits for each upload.'}</Muted>
+      <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Puts this song, loud as for posting, into your Suno library, where you can cover, extend or remix it. Sending is free; Suno charges credits only for what you make from it there.'}</Muted>
       {signedIn && (sunoSent?.used != null || sunoLeft !== null) && (
         <Txt size={13} w="medium" color={C.muted}>
-          {[sunoSent?.used != null ? `Used ${plural(sunoSent.used, 'credit')}` : null, sunoLeft !== null ? `${sunoLeft.toLocaleString()} Suno credits left` : null].filter(Boolean).join(' · ')}
+          {[sunoSent?.used ? `Used ${plural(sunoSent.used, 'credit')}` : null, sunoLeft !== null ? `${sunoLeft.toLocaleString()} Suno credits left` : null].filter(Boolean).join(' · ')}
         </Txt>
       )}
       <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>

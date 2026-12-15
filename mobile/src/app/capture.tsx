@@ -3,10 +3,11 @@ import { Action } from '@/ui/Actions';
 import { View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 
+import { chooseInput } from '@/ui/AudioInputs';
 import { importBeat } from '@/data/beats';
 import { useOnScreen, useTask } from '@/ui/hooks';
 import { GearConnect } from '@/ui/GearConnect';
-import { setSettings, useLibrary } from '@/data/store';
+import { useLibrary } from '@/data/store';
 import { closeInput, inputAllowed, openInput, setPair, useEngine, wake } from '@/engine/engine';
 import { Btn, Card, Eyebrow, Muted, Screen, TopBar, Txt, s } from '@/ui/kit';
 import { InputPanel } from '@/ui/parts';
@@ -29,8 +30,7 @@ export default function Capture() {
   });
 
   const pick = (deviceId: string) => {
-    setSettings(voice ? { inputId: deviceId } : { beatInputId: deviceId });
-    void openInput(deviceId, prefer);
+    void chooseInput(deviceId, prefer);
   };
 
   // Imports work even if the mic is unavailable or permission was declined.

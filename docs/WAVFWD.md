@@ -14,9 +14,21 @@ In Session, the transport stays visible. Takes, Lyrics, Mix and Rework share pla
 
 1. **Connect gear** opens the input check. Select the audio input by name. How to connect explains USB, line inputs and signal checks. Tap the caption to cycle through the [four prints](WAVFWD-gear-art.md). Live input animates the waves, displays and lights on the web. The lights respond to changes in bass, midrange and treble. They do not indicate MIDI notes or physical connections. Reduce Motion keeps the prints still. Switching illustrations preserves the selected input and channels. If the browser asks for microphone permission, it covers interface audio too.
 2. **Check the input.** Look for the actual device name and play a few pads. The connection indicator means the device opened. The meters show what will be recorded. Select the device name to switch inputs, or scan again when just one is available.
-3. **Check the channels.** Keep stereo for a stereo beat. For a single cable, pick Left or Right to send that input to both sides. With more than two channels, choose a pair to keep it fixed or use Auto to follow the signal before arming. Reopening the input resets routing.
+3. **Check the channels.** Keep stereo for a stereo beat. For a single cable, pick Left or Right to send that input to both sides. With more than two channels, choose a pair to keep it fixed or use Auto. In Auto, Start on sound keeps listening across pairs until the first hit, then holds that pair through the recording. Start now keeps the current pair. Reopening the input resets routing.
 4. **Start on sound** waits for the first signal, so stop the test playback and cue the beat first. **Start now** records immediately. **Listen for a moment** keeps a temporary history.
-5. **Stop** saves the beat and opens the session for review. **Stop & add vocals** saves the beat, releases the sampler input and opens the full-track vocal recorder. Check the mic and headphones before pressing Record. A failed save keeps the audio available for retry or WAV export.
+5. **Stop & review** saves the beat and opens the session for review. **Stop & add vocals** saves the beat, releases the sampler input and opens the full-track vocal recorder. When several inputs are available, tap the device name beside the vocal meter to change microphones. Gear and mic preferences are separate. A failed save keeps the audio available for retry or WAV export.
+6. **Write lyrics** opens the focused editor. Return with Record and sing over the full beat. At the end, the visible recorder owns the take even if an earlier recorder is still in the navigation stack. **Mix it** opens Mix. On a phone, Save release is available from Mix and Takes. Rework provides an optional preview before sending to Suno.
+
+### Recording regression checks
+
+| What can go wrong | How to check |
+| --- | --- |
+| A silent interface stays armed when a beat starts on inputs 3–4 | Arm in Auto with no signal. Send the first hit on 3–4, then a louder signal on 1–2. Check the active pair, saved peak and first sample. Repeat with a fixed pair and each mono side. |
+| Stop controls disappear below the fold | Check a short phone, landscape phone and landscape tablet. Both stop actions should remain visible without scrolling. |
+| A previous recorder takes the audio after editing lyrics | Switch microphones, write a line, return to Record and let a full take end. Confirm one saved take, no false error, and the same microphone. |
+| A finished mix loses its source or lyrics | Check the Suno preview without sending. Save a release from Mix, then verify the source session ID, selected take and lyrics. |
+
+The browser journey uses synthetic inputs and a real Web Audio worklet. Before shipping, repeat with an MPC or another instrument, a multichannel interface and headphones on a physical phone. Listen for the first transient, stereo separation and vocal alignment. Test muting, unplugging during capture, reopening the release after relaunch and checking a second device after opt-in sync. Use a disposable session.
 
 ## Vocal studio
 
@@ -106,6 +118,9 @@ npm run typecheck
 npm test
 npm run lint
 node test/workspace.mjs
+node test/workspace.mjs guide
+node test/workspace.mjs gear
+node test/workspace.mjs interface
 node test/workspace.mjs voice
 node test/workspace.mjs listen
 node test/workspace.mjs section

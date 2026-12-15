@@ -411,6 +411,7 @@ function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; p
   const { peaks, frame } = msg;
   // Drop any queued block from the previous pair after a manual switch.
   if (state.input.pairLocked && msg.pair !== state.input.pair) return;
+  if (state.capture.status === 'armed' && msg.pair !== state.input.pair) preroll = [];
   const { l, r } = gearChannels(msg.l, msg.r, state.input.gearChannel);
   const lp = blockPeak(l);
   const rp = blockPeak(r);
@@ -526,6 +527,7 @@ export function keepHistory(seconds: number): Captured | null {
 }
 
 function resetCapture() {
+  node?.port.postMessage({ trigger: null });
   rolling = false;
   preroll = [];
   chunks = [];
@@ -539,12 +541,15 @@ export function armCapture() {
   if (state.input.status !== 'ready') return;
   wake();
   resetCapture();
+  const { gearChannel, pairLocked } = state.input;
+  if (gearChannel && !pairLocked) node?.port.postMessage({ trigger: { channel: gearChannel, threshold: SILENCE } });
   set('capture', { status: 'armed', elapsed: 0, peak: 0, clipped: false, wave: [] });
 }
 
 /** Start recording now instead of waiting for sound. */
 export function startCaptureNow() {
   if (state.capture.status !== 'armed') return;
+  node?.port.postMessage({ trigger: null });
   chunks = preroll;
   preroll = [];
   frames = chunks.reduce((n, c) => n + c.l.length, 0);

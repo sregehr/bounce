@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { setSettings, useLibrary } from '@/data/store';
+import { chooseInput } from '@/ui/AudioInputs';
+import { useLibrary } from '@/data/store';
 import { engineState, measureLatency, openInput, setPair, useEngine } from '@/engine/engine';
 
 import { useTask } from './hooks';
@@ -57,10 +58,7 @@ export function MicSetup({ part }: { /** Only the microphone, or only the timing
           <InputPanel
             input={input}
             onPair={setPair}
-            onPick={(deviceId) => {
-              setSettings({ inputId: deviceId });
-              void openInput(deviceId, 'mic');
-            }}
+            onPick={(deviceId) => void chooseInput(deviceId)}
           />
         ) : (
           <>

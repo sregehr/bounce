@@ -188,12 +188,14 @@ export default function Vocals() {
   const { height, width } = useWindowDimensions();
 
   useOnScreen(() => {
-    void inputAllowed().then((ok) => void (ok && engineState().input.status !== 'ready' && openInput(settings.inputId, 'mic')));
+    let focused = true;
+    void inputAllowed().then((ok) => void (ok && focused && engineState().input.status !== 'ready' && openInput(settings.inputId, 'mic')));
     if (project) void loadPcm(project.beat.key).catch(() => {});
     setOnScreen(true);
     // Coming back from elsewhere, such as the guided setup, lands on recording again.
     setPage('record');
     return () => {
+      focused = false;
       setOnScreen(false);
       setRecordControl(null);
       // Leaving mid-take drops it, the same as the capture screen.
@@ -359,27 +361,28 @@ export default function Vocals() {
       setSaved(`Saved to your downloads as ${name}. It is not in this song.`);
     });
 
-  // A beat that plays through once ends by itself.
+  // Editing lyrics can leave another Vocals route mounted underneath this one.
+  // Only the visible route owns the engine's single take, including recovery on input loss.
   useEffect(() => {
-    if (!take.ended || mode === 'idle') return;
+    if (!onScreen || !take.ended || mode === 'idle') return;
     // Like a take stopped by hand, it stays on this screen, where it can be played, mixed or redone.
     if (mode === 'recording') void finish();
     else stopTake(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [take.ended]);
+  }, [onScreen, take.ended]);
 
   // The microphone went away mid-take: unplugged, switched off, muted, or taken by a call. The
   // engine has already stopped the beat. A recording is saved up to that point, so nothing sung
   // is lost, and the artist is told why it stopped.
   useEffect(() => {
-    if (!take.lost || mode === 'idle') return;
+    if (!onScreen || !take.lost || mode === 'idle') return;
     if (mode === 'recording') void finish(undefined, LOST[take.lost]);
     else {
       stopTake(false);
       task.setError(LOST[take.lost].replace(', so recording stopped', ''));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [take.lost]);
+  }, [onScreen, take.lost]);
 
   // While a take runs, or one is waiting to be saved, the navigation steps aside: it is told so here.
   const control = recordState(live, mode);
@@ -522,7 +525,7 @@ export default function Vocals() {
       )}
     </View>
   ) : (
-    <SongHeader project={project} locked={active || !!unsaved} />
+    <SongHeader compact={!big && !showWords} project={project} locked={active || !!unsaved} />
   );
 
   const waveHeight = condensed ? (big ? 92 : 52) : Math.min(big ? 186 : 110, Math.max(54, height * (recording ? 0.13 : 0.16)));
@@ -985,7 +988,7 @@ export default function Vocals() {
         </NavLink>
       );
   const inputSummary = live ? (
-    <VocalInput input={input} height={micHeight} recording={recording && !counting} clipped={active && take.clipped} />
+    <VocalInput key={controls ? 'setup' : 'live'} canSwitch={controls && !task.busy} input={input} height={micHeight} recording={recording && !counting} clipped={active && take.clipped} />
   ) : (
     <View style={{ gap: 8 }}>
       <Eyebrow>Microphone</Eyebrow>

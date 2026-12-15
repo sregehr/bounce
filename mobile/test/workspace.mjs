@@ -448,6 +448,114 @@ try {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
     await page.waitForSelector(motion, { hidden: true, timeout: 3500 });
     await see('CONNECTED');
+  } else if (process.argv[2] === 'interface') {
+    // Four real Web Audio channels feeding the production worklet. Only the
+    // device discovery and source are simulated. No physical input is opened.
+    await page.evaluate(() => {
+      const devices = ['USB Interface', 'Studio Mic', 'Headset Mic'].map((label, i) => ({ kind: 'audioinput', label, deviceId: 'port' + i }));
+      navigator.mediaDevices.enumerateDevices = async () => devices;
+      navigator.mediaDevices.getUserMedia = async ({ audio }) => {
+        const device = devices.find(d => d.deviceId === audio.deviceId?.exact) ?? devices[0];
+        // The third device disappears between discovery and opening.
+        if (device === devices[2]) throw new DOMException('Unplugged', 'NotFoundError');
+        const track = { ...device, stop() {}, getSettings: () => ({ deviceId: device.deviceId, channelCount: device === devices[0] ? 4 : 1, sampleRate: 48000 }) };
+        window.testTrack = track;
+        return { getTracks: () => [track], getAudioTracks: () => [track] };
+      };
+      AudioContext.prototype.createMediaStreamSource = function (stream) {
+        const gear = stream.getTracks()[0].deviceId === 'port0';
+        const merger = this.createChannelMerger(gear ? 4 : 1);
+        window.lines = Array.from({ length: gear ? 4 : 1 }, (_, i) => {
+          const source = this.createOscillator();
+          source.frequency.value = 220 * (i + 1);
+          const gain = this.createGain();
+          gain.gain.value = gear ? 0 : 0.15;
+          source.connect(gain).connect(merger, 0, i);
+          source.start();
+          return gain.gain;
+        });
+        return merger;
+      };
+    });
+    await size(390, 844);
+    await tap('Connect gear');
+    await see('USB Interface');
+    await see('inputs 1–2 of 4');
+    await shot('connected');
+    await tap('Start on sound');
+    await see('Press play');
+    await shot('armed');
+    await page.evaluate(() => { window.testTrack.muted = true; window.testTrack.onmute(); });
+    await see('Input muted');
+    await shot('muted');
+    await page.evaluate(() => { window.testTrack.muted = false; window.testTrack.onunmute(); });
+    await see('Waiting for sound');
+    await page.evaluate(() => { window.lines[2].value = .12; window.lines[3].value = .2; });
+    await see('remaining');
+    await page.evaluate(() => { window.lines[0].value = .96; });
+    await sleep(1400);
+    await see('INPUTS 3–4 OF 4');
+    await shot('recording');
+    for (const [w, h] of [[320, 568], [844, 390], [1194, 834], [390, 844]]) {
+      await size(w, h);
+      for (const label of ['Stop recording', 'Stop & add vocals']) {
+        const box = await (await target(label)).asElement().boundingBox();
+        assert(box.x >= 0 && box.y >= 0 && box.x + box.width <= w && box.y + box.height <= h, label + ' visible at ' + w);
+      }
+      if (w !== 390) await shot('recording-' + w);
+    }
+    await tap('Stop & add vocals');
+    await see('FULL TRACK');
+    await target('Change microphone, USB Interface');
+    const beat = await current();
+    assert.equal(beat.loop.bars, 0);
+    assert(beat.beat.peakDb > -15 && beat.beat.peakDb < -13, 'stayed on inputs 3–4');
+    await tap('Change microphone, USB Interface');
+    await shot('choose-mic');
+    await tap('Studio Mic');
+    await target('Change microphone, Studio Mic');
+    await shot('ready');
+    await tap('Change microphone, Studio Mic');
+    await tap('Headset Mic');
+    await target('Change microphone, USB Interface');
+    await tap('Write lyrics');
+    await page.waitForSelector('textarea[aria-label="Lyrics"]', { visible: true });
+    assert(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Lyrics'));
+    await page.keyboard.sendCharacter('Keep the beat moving');
+    await tap('Record');
+    await target('Change microphone, Studio Mic');
+    await see('Keep the beat moving');
+    await shot('lyrics-ready');
+    await tap('Start recording');
+    await see('Take 1 saved');
+    await shot('take-saved');
+    assert.equal((await current()).takes.length, 1);
+    await tap('Mix it');
+    await see('Compare masters');
+    await target('Save release');
+    await size(1194, 834);
+    await shot('mix');
+    await tap('Rework');
+    await shot('rework');
+    await tap('Preview for Suno');
+    await see('Beat + take 1 mix');
+    await see('Sign in to Suno');
+    await shot('suno-preview');
+    await tap('Close');
+    await page.waitForSelector('[role="dialog"]', { hidden: true });
+    await tap('Mix');
+    await size(390, 844);
+    await tap('Save release');
+    await target('Save to Releases');
+    await tap('Save to Releases');
+    await sleep(1200);
+    const release = await current();
+    assert.equal(release.saved.from, beat.id);
+    assert.equal(release.lyrics, 'Keep the beat moving');
+    assert.equal(release.takes.length, 1);
+    await shot('release-phone');
+    await size(1194, 834);
+    await shot('release');
   } else if (process.argv[2] === 'guide') {
     await tap('Connect gear');
     await see('CONNECTED');

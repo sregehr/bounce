@@ -18,9 +18,45 @@ class CaptureProcessor extends AudioWorkletProcessor {
     this.r = new Float32Array(BLOCK)
     this.fill = 0
     this.blockFrame = 0
+    this.trigger = null
     this.port.onmessage = (e) => {
-      if (typeof e.data.pair === 'number') this.pair = e.data.pair
+      if (typeof e.data.pair === 'number') this.select(e.data.pair)
+      if ('trigger' in e.data) this.trigger = e.data.trigger
     }
+  }
+
+  select(pair) {
+    if (pair === this.pair) return
+    this.pair = pair
+    // Never label a partial block from the previous inputs as the new pair.
+    this.fill = 0
+    this.peaks.fill(0)
+  }
+
+  // The first transient can be entirely over before the main thread receives
+  // a meter update. Pick its pair here, before copying this render quantum.
+  followOnset(input) {
+    const { channel, threshold } = this.trigger
+    let best = this.pair
+    let bestPeak = threshold
+    let current = 0
+    for (let c = 0; c < input.length; c++) {
+      if (channel === 'Left' && c % 2) continue
+      if (channel === 'Right' && !(c % 2) && c + 1 < input.length) continue
+      const samples = input[c]
+      const pair = c >> 1
+      let peak = 0
+      for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(samples[i]))
+      if (pair === this.pair) current = Math.max(current, peak)
+      if (peak > bestPeak) {
+        bestPeak = peak
+        best = pair
+      }
+    }
+    if (bestPeak <= threshold) return
+    if (current <= threshold || bestPeak > current * 4) this.select(best)
+    // Later hits, even louder ones, must never reroute a running recording.
+    this.trigger = null
   }
 
   process(inputs) {
@@ -28,6 +64,7 @@ class CaptureProcessor extends AudioWorkletProcessor {
     if (!input || input.length === 0) return true
     const channels = input.length
     const frames = input[0].length
+    if (this.trigger && channels > 2) this.followOnset(input)
     if (this.peaks.length !== channels) this.peaks = new Float32Array(channels)
 
     for (let c = 0; c < channels; c++) {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { chooseInput } from '@/ui/AudioInputs';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { Cable, Mic, Import, ArrowRight, AudioLines, ChevronLeft } from 'lucide-react-native';
@@ -9,7 +10,7 @@ import { Action } from '@/ui/Actions';
 import { backupAvailable } from '@/data/backup';
 import { importBeat } from '@/data/beats';
 import type { Project } from '@/data/model';
-import { setProfile, setSettings, useLibrary } from '@/data/store';
+import { setProfile, useLibrary } from '@/data/store';
 import { measureLatency, openInput, reportedLatencyMs, setPair, useEngine } from '@/engine/engine';
 import { Btn, Card, Eyebrow, Muted, NavLink, Screen, TopBar, Txt, s } from '@/ui/kit';
 import { ARTIST, Logo, Reveal } from '@/ui/Logo';
@@ -216,10 +217,7 @@ function Onboarding() {
               <InputPanel
                 input={input}
                 onPair={setPair}
-                onPick={(deviceId) => {
-                  setSettings({ inputId: deviceId });
-                  void openInput(deviceId, 'mic');
-                }}
+                onPick={(deviceId) => void chooseInput(deviceId)}
               />
             ) : (
               <>

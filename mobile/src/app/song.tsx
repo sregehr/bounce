@@ -442,11 +442,11 @@ function Session({ project, mix }: { project: NonNullable<ReturnType<typeof useP
           {takes}
           {!audition && stack}
           {!project.beat.voiceOnly && <BeatCard project={project} open={details} onToggle={() => setDetails(!details)} />}
-          {!wide && <Btn kind="outline" label="Save release" to="/cover?finish=1" />}
         </>
       )}
       {tab === 'Lyrics' && lyrics}
       {tab === 'Mix' && <MixPanel project={project} song={song} />}
+      {!wide && (tab === 'Takes' || tab === 'Mix') && <Btn kind="outline" label="Save release" to="/cover?finish=1" />}
       {tab === 'Rework' && (
         <>
           <RemixPrompt project={project} />

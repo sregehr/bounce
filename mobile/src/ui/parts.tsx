@@ -79,12 +79,13 @@ export function Picker<T extends string>({ label, value, options, onChange, fall
 export function pairLabel(input: EngineState['input']) {
   if (input.channels <= 1) return 'mono';
   if (input.channels === 2) return 'stereo';
-  return `inputs ${input.pair * 2 + 1}–${input.pair * 2 + 2} of ${input.channels}`;
+  const first = input.pair * 2 + 1;
+  return first === input.channels ? `input ${first} of ${input.channels}` : `inputs ${first}–${first + 1} of ${input.channels}`;
 }
 
 /** Name, format, live meters and input choice for the connected input. */
 export function InputPanel({ input, onPick, onPair }: { input: EngineState['input']; onPick: (deviceId: string) => void; onPair: (pair: number) => void }) {
-  const pairs = Math.floor(input.channels / 2);
+  const pairs = Math.ceil(input.channels / 2);
   return (
     <>
       <Txt size={30} w="display" numberOfLines={2}>

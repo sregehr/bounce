@@ -1,12 +1,13 @@
 import { memo, useEffect, useState, type ReactNode } from 'react';
 import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
-import { ArrowRight, AudioLines, Cable, Check, ChevronDown, ChevronUp, CircleDot, History, RotateCw, SlidersHorizontal } from 'lucide-react-native';
+import { ArrowRight, AudioLines, Cable, ChevronDown, ChevronUp, CircleDot, History, RotateCw, SlidersHorizontal } from 'lucide-react-native';
 
 import { openInput, setGearChannel, setPair, wake } from '@/engine/engine';
 import { CLIP_THRESHOLD, SIGNAL_THRESHOLD, isMicrophone } from '@/engine/gear';
 import type { InputState } from '@/engine/types';
 import { toDb } from '@/dsp/core';
+import { AudioInputs } from './AudioInputs';
 import { Action } from './Actions';
 import { GearMotion } from './GearMotion';
 import { Reveal } from './Logo';
@@ -198,28 +199,10 @@ function InputControls({ input, pick }: { input: InputState; pick: (id: string) 
         {multiple ? devices ? <ChevronUp color={C.accent} /> : <ChevronDown color={C.accent} /> : <RotateCw color={C.accent} size={20} />}
       </Pressable>
       {devices && multiple && (
-        <View style={{ borderTopWidth: 1, borderColor: C.line }}>
-          {input.inputs.map((device) => {
-            const selected = input.deviceId === device.deviceId;
-            return (
-              <Pressable
-                key={device.deviceId}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                style={[s.row, { minHeight: 48, borderBottomWidth: 1, borderColor: C.line }]}
-                onPress={() => {
-                  showDevices(false);
-                  if (!selected) pick(device.deviceId);
-                }}
-              >
-                <Txt size={15} color={selected ? C.accent : C.text} numberOfLines={2} style={{ flex: 1, minWidth: 0 }}>
-                  {device.label}
-                </Txt>
-                {selected && <Check size={17} color={C.accent} />}
-              </Pressable>
-            );
-          })}
-        </View>
+        <AudioInputs input={input} onSelect={(id) => {
+          showDevices(false);
+          if (id !== input.deviceId) pick(id);
+        }} />
       )}
       <Signal key={[input.deviceId, input.pair, mode].join(':')} input={input} />
       {input.channels > 1 && (
@@ -248,7 +231,7 @@ function InputControls({ input, pick }: { input: InputState; pick: (id: string) 
                     { value: 'auto', label: 'Auto · follow the signal' },
                     ...Array.from({ length: pairs }, (_, i) => ({
                       value: String(i),
-                      label: 'Inputs ' + (i * 2 + 1) + '–' + Math.min(input.channels, i * 2 + 2),
+                      label: i * 2 + 1 === input.channels ? 'Input ' + input.channels : 'Inputs ' + (i * 2 + 1) + '–' + (i * 2 + 2),
                     })),
                   ]}
                   onChange={(v) => setPair(v === 'auto' ? -1 : Number(v))}

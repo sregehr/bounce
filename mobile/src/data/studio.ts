@@ -47,6 +47,7 @@ export async function addBeat(audio: Pcm, info: { source: 'capture' | 'import'; 
   const right = audio.channels[1] ?? audio.channels[0];
   const range = trimRange([left, right], audio.sampleRate);
   const length = range.end - range.start;
+  if (!length) throw new TooShort(info.source === 'capture' ? 'No sound detected. Check your input channels and gain, then play the beat again.' : 'No sound detected in this file. Try another track.');
   if (length < audio.sampleRate * 1) throw new TooShort('That was under a second of sound. Try again and let the beat play.');
   const channels: Stereo = [left.slice(range.start, range.end), right.slice(range.start, range.end)];
   const tempo = detectTempo(channels, audio.sampleRate);
@@ -80,6 +81,7 @@ export async function addBeat(audio: Pcm, info: { source: 'capture' | 'import'; 
 export async function addVoice(audio: Pcm, label: string, name: string, clipped: boolean) {
   const { channels, sampleRate } = audio;
   const { start, end } = trimRange(channels, sampleRate);
+  if (end === start) throw new TooShort('No sound detected. Check your microphone and try again.');
   if (end - start < sampleRate * .5) throw new TooShort('Sing for at least half a second and try again.');
   const mono = channels[0].slice(start, end);
   if (channels[1] && peakOf([channels[1]]) > peakOf([channels[0]])) mono.set(channels[1].subarray(start, end));

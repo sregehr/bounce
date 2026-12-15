@@ -19,9 +19,9 @@ const TITLE_WIDE = 56;
  * key and length, and whatever status chips the screen adds as children. The name is renamed
  * in place: tap it, type, and tap away. `locked` turns that off while a take is running.
  */
-export function SongHeader({ project, locked, children }: { project: Project; locked?: boolean; children?: ReactNode }) {
+export function SongHeader({ project, locked, compact, children }: { project: Project; compact?: boolean; locked?: boolean; children?: ReactNode }) {
   const [naming, setNaming] = useState(false);
-  const size = useWide() ? TITLE_WIDE : TITLE;
+  const size = useWide() ? TITLE_WIDE : compact ? 30 : TITLE;
   const done = () => {
     if (!project.name.trim()) patchProject(project.id, { name: 'Untitled beat' });
     setNaming(false);

@@ -42,8 +42,10 @@ export default function Layout() {
 
   useEffect(() => {
     void loadLibrary();
-    return startBackup();
   }, []);
+  useEffect(() => {
+    if (ready) return startBackup();
+  }, [ready]);
 
   // The microphone is only held open on the screens that use it.
   useEffect(() => {
@@ -79,7 +81,7 @@ export default function Layout() {
             <>
               <Stack screenOptions={{ title: 'WAVFWD', headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'fade' }}>
                 {/* Drilling in pushes from the right, as it does everywhere on the phone: Home to Capture to Record, a song to its mastering, Settings to Privacy. Tabs cross-fade. */}
-                {['capture', 'master', 'privacy'].map((name) => (
+                {['capture', 'master', 'privacy', 'history'].map((name) => (
                   <Stack.Screen key={name} name={name} options={{ animation: push }} />
                 ))}
                 <Stack.Screen name="listen" options={{ gestureEnabled: !live }} />

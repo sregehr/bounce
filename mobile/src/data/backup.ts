@@ -5,6 +5,7 @@ import { ConvexHttpClient } from 'convex/browser';
 
 import { api } from '../../convex/_generated/api';
 import type { Id } from '../../convex/_generated/dataModel';
+import { projectKeys as keysOf } from './recovery';
 import { blobs, kv } from './db';
 import type { Library, Project } from './model';
 import { flushLibrary, getLibrary, onLibraryChange, update } from './store';
@@ -32,9 +33,7 @@ export function useBackup(): BackupState {
   );
 }
 
-const keysOf = (p: Project) => [p.beat.key, ...p.takes.map((t) => t.key), p.cover.photoKey, p.cover.cutoutKey, p.cover.imageKey].filter((k): k is string => !!k);
-
-type Sent = Record<string, { updatedAt: number; keys: string[] }>;
+type Sent = Record<string, { data?: string; keys: string[] }>;
 /** Which backup, and the proof that it is this device's. */
 type Owner = { deviceId: string; secret: string };
 let running = false;
@@ -88,7 +87,7 @@ async function run() {
     const sent = (await kv.get<Sent>('backup')) ?? {};
     const remote = new Set(await client.query(api.backup.fileKeys, owner));
     const missing = [...new Set(library.projects.flatMap(keysOf))].filter((k) => !remote.has(k));
-    const changed = library.projects.filter((p) => sent[p.id]?.updatedAt !== p.updatedAt);
+    const changed = library.projects.filter((p) => sent[p.id]?.data !== JSON.stringify(p));
     const gone = Object.keys(sent).filter((id) => !library.projects.some((p) => p.id === id));
     if (missing.length + changed.length + gone.length === 0) {
       set({ status: 'done', pending: 0 });
@@ -123,7 +122,7 @@ async function run() {
       const live = new Set(library.projects.flatMap(keysOf));
       for (const p of changed) {
         await client.mutation(api.backup.saveProject, { ...owner, localId: p.id, name: p.name, updatedAt: p.updatedAt, data: JSON.stringify(p) });
-        sent[p.id] = { updatedAt: p.updatedAt, keys: keysOf(p) };
+        sent[p.id] = { data: JSON.stringify(p), keys: keysOf(p) };
       }
       for (const id of gone) {
         await client.mutation(api.backup.removeProject, { ...owner, localId: id, fileKeys: sent[id].keys.filter((k) => !live.has(k)) });
@@ -198,9 +197,12 @@ export async function restoreBackup(code: string, onProgress?: (left: number) =>
     have.add(file.key);
     onProgress?.(--left);
   }
-  // Only songs whose beat arrived are added; one without its audio would not open.
-  const whole = incoming.filter((p) => have.has(p.beat.key));
-  if (whole.length) update((l) => ({ ...l, projects: [...whole.map((p) => ({ ...p, takes: p.takes.filter((t) => have.has(t.key)) })), ...l.projects] }));
+  // A synced song may have arrived during the download. Never publish a partial restore.
+  const present = new Set(getLibrary().projects.map(p => p.id));
+  const pending = incoming.filter(p => !present.has(p.id));
+  const whole = pending.filter(p => keysOf(p).every(key => have.has(key)));
+  if (whole.length) update(l => ({ ...l, projects: [...whole, ...l.projects] }));
   await flushLibrary();
+  if (whole.length < pending.length) throw new Error(`${whole.length} restored. Some songs are missing files in that backup. Finish backing up on the original device and retry.`);
   return whole.length;
 }

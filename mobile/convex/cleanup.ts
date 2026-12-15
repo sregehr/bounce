@@ -12,7 +12,8 @@ const WINDOW_MS = 8 * 60 * 60 * 1000;
 const BATCH = 100;
 
 /** True when any table still points at this file. A new table that keeps files must be added here. */
-async function claimed(ctx: QueryCtx, id: Id<"_storage">) {
+export async function claimed(ctx: QueryCtx, id: Id<"_storage">) {
+  if (await ctx.db.query("cloudFiles").withIndex("by_storage", (q) => q.eq("storageId", id)).first()) return true;
   if (await ctx.db.query("backupFiles").withIndex("by_storage", (q) => q.eq("storageId", id)).first()) return true;
   if (await ctx.db.query("shares").withIndex("by_audio", (q) => q.eq("audio", id)).first()) return true;
   if (await ctx.db.query("shares").withIndex("by_cover", (q) => q.eq("cover", id)).first()) return true;

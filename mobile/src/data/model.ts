@@ -157,7 +157,13 @@ export type Settings = {
   vocalPreset?: Chain;
 };
 
+export type Snapshot = { id: string; at: number; kind: 'auto' | 'saved' | 'deleted' | 'remote'; project: Project };
+export type CloudBase = { revision: number; data: string | null };
+
 export type Library = {
+  recovery?: Snapshot[];
+  /** Last acknowledged revisions travel with the local edits in the same IndexedDB write. */
+  cloud?: { account: string; enabled: boolean; bases: Record<string, CloudBase> };
   version: 1;
   profile: Profile;
   settings: Settings;

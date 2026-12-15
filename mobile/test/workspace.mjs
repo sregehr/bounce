@@ -96,7 +96,43 @@ try {
   await page.goto(process.env.BASE ?? 'http://localhost:8081', { waitUntil: 'domcontentloaded' });
   await see('Record vocals');
   await sleep(800);
-  if (process.argv[2] === 'empty-releases') {
+  if (process.argv[2] === 'recovery') {
+    await upload('Night bus');
+    await tap('Lyrics');
+    await page.focus('textarea[aria-label="Lyrics"]');
+    await page.keyboard.sendCharacter('Streetlights on the ceiling');
+    await tap('Library');
+    await tap('More for Night bus');
+    await tap('Version history');
+    await tap('Save version');
+    await see('Streetlights on the ceiling');
+    await shot('versions');
+    await size(390, 844);
+    await shot('versions-phone');
+    await size(1440, 900);
+    await tap('Restore a copy');
+    await see('Night bus (restored)');
+    await tap('Library');
+    await tap('More for Night bus');
+    await tap('Delete session');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await tap('Settings');
+    await see('Recently deleted');
+    await shot('settings');
+    await tap('Recently deleted');
+    await see('Streetlights on the ceiling');
+    await size(390, 844);
+    await shot('recently-deleted');
+    await tap('Restore');
+    await see('Night bus');
+    await sleep(500);
+    assert.equal((await current()).lyrics, 'Streetlights on the ceiling');
+    await size(1440, 900);
+    await tap('Library');
+    await target('Play Night bus (restored)');
+    await tap('Play Night bus');
+    await target('Pause Night bus');
+  } else if (process.argv[2] === 'empty-releases') {
     await tap('Open Library');
     await tap('Releases');
     await see('Nothing finished yet');

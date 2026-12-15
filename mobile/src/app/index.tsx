@@ -301,6 +301,7 @@ export default function Library() {
                                 router.push('/export');
                               },
                             },
+                            { label: 'Version history', onPress: () => router.push({ pathname: '/history', params: { id: p.id } }) },
                             { label: p.saved ? 'Remove release' : 'Delete session', danger: true, onPress: remove },
                           ]}
                         />

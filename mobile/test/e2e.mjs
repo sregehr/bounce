@@ -1542,7 +1542,7 @@ async function failures() {
   await openSettings();
   const hasBackup = !/No backup server is configured/.test(await text());
   if (hasBackup) {
-    if (/Off\. Everything stays only on this device/.test(await text())) await tap('Back up my beats and takes');
+    if (/Off\. New changes stay on this device/.test(await text())) await tap('Back up my beats and takes');
     await expectText('Everything is backed up', 'the backup is up to date before anything goes wrong', 90000);
   }
   const limits = hasBackup && canLimit();

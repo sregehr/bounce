@@ -75,6 +75,7 @@ export const me = query({
   returns: v.union(
     v.null(),
     v.object({
+      id: v.id("users"),
       name: v.union(v.string(), v.null()),
       email: v.union(v.string(), v.null()),
       image: v.union(v.string(), v.null()),
@@ -88,7 +89,7 @@ export const me = query({
     const user = userId && (await ctx.db.get(userId));
     if (!user) return null;
     const allowance = aiAllowance(user);
-    return { name: user.name ?? null, email: user.email ?? null, image: user.image ?? null, pro: allowance.pro, aiLeft: allowance.left };
+    return { id: user._id, name: user.name ?? null, email: user.email ?? null, image: user.image ?? null, pro: allowance.pro, aiLeft: allowance.left };
   },
 });
 

@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 
+import { setSync } from '@/auth/cloud';
+import { CloudSettings } from '@/ui/CloudSettings';
 import { backupAvailable, backupNow, eraseBackup, restoreBackup, restoreCode, useBackup } from '@/data/backup';
 import { blobs, kv } from '@/data/db';
 import { storageEstimate } from '@/data/files';
@@ -56,6 +58,8 @@ export function SettingsBody() {
     // The copy on the backup server goes too. If the server cannot be reached now, the request
     // is kept and sent the next time the app is online.
     const { deviceId, deviceSecret } = getLibrary().settings;
+    const cloud = getLibrary().cloud;
+    if (cloud) setSync(cloud.account, false);
     await eraseBackup({ deviceId, secret: deviceSecret });
     for (const key of await blobs.keys()) await blobs.delete(key).catch(() => {});
     await kv.set('backup', {}).catch(() => {});
@@ -67,7 +71,7 @@ export function SettingsBody() {
   const [open, setOpen] = useState<'mic' | 'timing' | 'move' | null>(null);
   const toggle = (row: 'mic' | 'timing' | 'move') => setOpen(open === row ? null : row);
   const backedUp = !settings.backup
-    ? 'Off. Everything stays only on this device.'
+    ? 'Off. New changes stay on this device.'
     : backup.status === 'working'
       ? `Backing up${backup.pending ? `: ${plural(backup.pending, 'file')} to go` : ''}…`
       : backup.status === 'unreachable'
@@ -99,9 +103,10 @@ export function SettingsBody() {
         </Disclosure>
       </View>
 
+      {backupAvailable && Platform.OS === 'web' && <CloudSettings />}
       <View style={{ paddingVertical: 14, borderTopWidth: 1, borderColor: C.line }}>
         <View style={{ paddingBottom: 4 }}>
-          <Eyebrow accent>Backup</Eyebrow>
+          <Eyebrow accent>Device backup</Eyebrow>
         </View>
         {backupAvailable ? (
           <>
@@ -151,8 +156,10 @@ export function SettingsBody() {
             {plural(count, 'beat')} saved here{space ? `, using ${mb(space.used)} of about ${mb(space.quota)} this browser allows` : ''}. Clearing this browser’s site data deletes them.
           </Muted>
         </View>
+        <RowLink title="Recently deleted" to="/history" />
         <RowLink title="Privacy" to="/privacy" />
         <RowLink title="Show the welcome again" onPress={() => (setProfile({ onboarded: false }), router.replace('/onboarding'))} />
+        {armed && <Muted size={14}>This clears local version history and Recently deleted. Synced songs remain in WAVFWD Cloud.</Muted>}
         {/* Destructive, so it looks it: red and set apart from the rows above, with a second tap to confirm, since nothing brings it back. */}
         <Pressable
           accessibilityRole="button"

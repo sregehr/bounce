@@ -4,6 +4,7 @@ import { DEFAULT_MASTER, DEFAULT_POLISH, type Chain, type MasterStyle, type Voca
 
 import { adopts, artistInUse, artistNamed, artistsIn, sessionArtist, withArtist } from './artists';
 import { blobs, kv, persist } from './db';
+import { checkpoint, expire, projectKeys, protectEdits, withoutProject } from './recovery';
 import { LAYER_START, emptyLibrary, newId, type Artist, type Beat, type Layer, type Library, type MixSettings, type Profile, type Project, type Settings, type Take } from './model';
 import { carryOver, makeSong, mendSongs, oneMix, beatFromSong } from './songs';
 
@@ -30,6 +31,7 @@ export async function loadLibrary() {
     const saved = await kv.get<Library>('library');
     loadError = null;
     if (saved && saved.version === 1) library = { ...emptyLibrary(), ...saved, settings: { ...emptyLibrary().settings, ...saved.settings } };
+    pruneRecovery();
     if (!library.vault) update(carryOver);
     // Finished songs that lost their layered takes get them back from their beat, where it still has them.
     if (mendSongs(library) !== library) update(mendSongs);
@@ -50,6 +52,7 @@ export async function loadLibrary() {
 export const getLibrary = () => library;
 export const useReady = () => useSyncExternalStore(subscribe, () => ready, () => ready);
 export const useLoadError = () => useSyncExternalStore(subscribe, () => loadError, () => loadError);
+export const hasStorageError = () => !!(saveError || loadError);
 export const useSaveError = () => useSyncExternalStore(subscribe, () => saveError, () => saveError);
 
 /** Subscribes to part of the library. `pick` must return something stable (a stored value, not a new object). */
@@ -69,15 +72,39 @@ function withOpenBeat(l: Library): Library {
   return current && !current.saved && l.beatId !== current.id ? { ...l, beatId: current.id } : l;
 }
 
+// Only free files from expired snapshots after their replacement is durably saved.
+const pendingDrops = new Set<string>();
+function releaseExpired(saved: Library) {
+  if (library !== saved) return;
+  for (const key of pendingDrops) void dropBlob(key);
+  pendingDrops.clear();
+}
+
 export function update(change: (l: Library) => Library) {
-  library = withOpenBeat(change(library));
+  const previous = library;
+  library = withOpenBeat(protectEdits(previous, change(previous)));
+  if (previous.settings.deviceId !== library.settings.deviceId) {
+    if (removedTimer) clearTimeout(removedTimer);
+    removedTimer = removed = null;
+    histories.clear();
+    songHistories.clear();
+    keepHistories();
+    pendingDrops.clear();
+  } else if (previous.recovery !== library.recovery) {
+    const kept = new Set(library.recovery?.map(s => s.id));
+    for (const s of previous.recovery ?? []) if (!kept.has(s.id)) {
+      for (const key of projectKeys(s.project)) pendingDrops.add(key);
+    }
+  }
   notify();
   if (loadError) return;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    kv.set('library', library).then(
+    const saved = library;
+    kv.set('library', saved).then(
       () => {
+        releaseExpired(saved);
         if (saveError) {
           saveError = null;
           notify();
@@ -97,7 +124,14 @@ export async function flushLibrary() {
   if (!saveTimer || loadError) return;
   clearTimeout(saveTimer);
   saveTimer = null;
-  await kv.set('library', library).catch((e) => {
+  const saved = library;
+  await kv.set('library', saved).then(() => {
+    releaseExpired(saved);
+    if (saveError) {
+      saveError = null;
+      notify();
+    }
+  }).catch((e) => {
     saveError = e instanceof Error ? e.message : 'Could not save.';
     notify();
   });
@@ -409,7 +443,44 @@ export function createProject(beat: Beat, name: string, first?: Take): Project {
   return project;
 }
 
-const projectKeys = (p: Project) => [p.beat.key, ...p.takes.map((t) => t.key), p.cover.photoKey, p.cover.cutoutKey, p.cover.imageKey].filter((k): k is string => !!k);
+// Edits from a different arrangement cannot safely replay against an incoming version.
+export function clearProjectUndo(id: string) {
+  if (removed?.project.id === id) void settleRemoved();
+  const held = songHistories.get(id);
+  songHistories.delete(id);
+  if (histories.delete(id)) keepHistories();
+  if (held) release([...held.past, ...held.future]);
+}
+
+export function pruneRecovery() {
+  const pruned = expire(library);
+  if (pruned !== library) update(() => pruned);
+}
+
+export function saveVersion(id: string) {
+  const p = getProject(id);
+  if (p) update(l => checkpoint(l, p, 'saved'));
+}
+
+// Restoring an earlier version never overwrites the current arrangement.
+export async function recoverSnapshot(snapshotId: string) {
+  pruneRecovery();
+  const item = library.recovery?.find(s => s.id === snapshotId);
+  if (!item) throw new Error('That version is no longer available.');
+  const available = new Set(await blobs.keys());
+  if (projectKeys(item.project).some(key => !available.has(key))) throw new Error('Some files are missing on this device. The current version is unchanged.');
+  if (!library.recovery?.includes(item)) throw new Error('That version is no longer available.');
+  const restore = item.kind === 'deleted' && !getProject(item.project.id);
+  const p = restore ? item.project : { ...item.project, id: newId(), name: item.project.name + ' (restored)', updatedAt: Date.now() };
+  if (removed?.project.id === item.project.id) void settleRemoved();
+  update(l => ({
+    ...l, projects: [p, ...l.projects], currentId: p.id, songId: p.saved ? p.id : l.songId,
+    recovery: restore ? l.recovery?.filter(s => s.id !== snapshotId) : l.recovery,
+  }));
+  await flushLibrary();
+  if (saveError) throw new Error(saveError);
+  return p;
+}
 
 export async function deleteProject(id: string) {
   const project = getProject(id);
@@ -418,19 +489,20 @@ export async function deleteProject(id: string) {
   const held = songHistories.get(id);
   songHistories.delete(id);
   if (histories.delete(id)) keepHistories();
-  update((l) => ({ ...l, projects: l.projects.filter((p) => p.id !== id), currentId: l.currentId === id ? null : l.currentId, songId: l.songId === id ? null : l.songId }));
-  await Promise.all([...projectKeys(project), ...[...(held?.past ?? []), ...(held?.future ?? [])].flatMap((e) => e.holds ?? [])].map(dropBlob));
+  const older = library.recovery?.filter(s => s.project.id === id).flatMap(s => projectKeys(s.project)) ?? [];
+  update(l => ({ ...withoutProject(l, id), recovery: l.recovery?.filter(s => s.project.id !== id) }));
+  await Promise.all([...older, ...projectKeys(project), ...[...(held?.past ?? []), ...(held?.future ?? [])].flatMap((e) => e.holds ?? [])].map(dropBlob));
 }
 
 // ---------- Deleting a beat or a song, with a moment to take it back ----------
 
-/** How long a deleted beat or song can be brought back. Its files stay on the device until then. */
+/** Duration of the immediate Undo shortcut. Recently Deleted survives a restart. */
 export const REMOVED_SHOWN_MS = 7000;
 type Removed = { project: Project; index: number; current: boolean; song: boolean; at: number };
 let removed: Removed | null = null;
 let removedTimer: ReturnType<typeof setTimeout> | null = null;
 
-/** Lets go of the files of the beat or song deleted last, once it can no longer be brought back. */
+/** Release transient undo state. Snapshots still protect the project files. */
 async function settleRemoved() {
   const gone = removed;
   if (!gone) return;
@@ -446,18 +518,13 @@ async function settleRemoved() {
   await Promise.all([...projectKeys(gone.project), ...[...(held?.past ?? []), ...(held?.future ?? [])].flatMap((e) => e.holds ?? [])].map(dropBlob));
 }
 
-/**
- * Deletes a beat or a finished song at once, and keeps it in hand for a few seconds so the delete
- * can be undone where it happened. If the app is closed first, its files are cleared out the next time it opens.
- */
 export function removeProject(id: string) {
   // Only the last delete can be taken back; an earlier one still waiting is finished first.
   void settleRemoved();
   const project = getProject(id);
   if (!project) return;
   removed = { project, index: library.projects.findIndex((p) => p.id === id), current: library.currentId === id, song: library.songId === id, at: Date.now() };
-  for (const key of projectKeys(project)) toBin(key);
-  update((l) => ({ ...l, projects: l.projects.filter((p) => p.id !== id), currentId: l.currentId === id ? null : l.currentId, songId: l.songId === id ? null : l.songId }));
+  update(l => checkpoint(withoutProject(l, id), project, 'deleted'));
   removedTimer = setTimeout(() => void settleRemoved(), REMOVED_SHOWN_MS + 500);
 }
 
@@ -472,7 +539,7 @@ export function restoreProject() {
     if (l.projects.some((p) => p.id === back.project.id)) return l;
     const projects = [...l.projects];
     projects.splice(Math.min(back.index, projects.length), 0, back.project);
-    return { ...l, projects, currentId: back.current ? back.project.id : l.currentId, songId: back.song ? back.project.id : l.songId };
+    return { ...l, projects, recovery: l.recovery?.filter(s => s.kind !== 'deleted' || s.project.id !== back.project.id), currentId: back.current ? back.project.id : l.currentId, songId: back.song ? back.project.id : l.songId };
   });
 }
 
@@ -491,7 +558,7 @@ export function useRemoved(): { name: string; finished: boolean; at: number } | 
 /** Deletes a stored file unless something still uses it: a finished song shares its audio and cover with the beat it came from. */
 export async function dropBlob(key: string) {
   // Nor one that an undo could still bring back.
-  if (library.projects.some((p) => projectKeys(p).includes(key)) || heldKeys().has(key)) return;
+  if (library.projects.some((p) => projectKeys(p).includes(key)) || library.recovery?.some(s => projectKeys(s.project).includes(key)) || library.coverPhotoKey === key || heldKeys().has(key)) return;
   await blobs.delete(key).catch(() => {});
 }
 

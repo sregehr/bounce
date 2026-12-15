@@ -22,6 +22,19 @@ Run `npm run deploy` from the repository root with Wrangler authenticated and th
 
 The original Bounce Worker stays separate. Both sites use the same Convex backend. Keep both origins in `APP_ORIGINS` for sign-in. Local songs and browser sessions remain specific to each origin.
 
+### Sync and recovery on the web
+
+Device backup and account sync work separately. To copy a device backup once, use
+**Settings → Move to another device** and keep the restore code private. To sync ongoing
+changes, sign in with the same account on each device, leave backup on and enable
+**Settings → WAVFWD Cloud → Sync this library** in each browser. Sync starts off.
+It merges the full library, including releases. Edits and deletions travel both ways.
+Conflicting offline edits create a separate copy. Signing out pauses sync and leaves local files in place.
+
+Use **Version history** in a session or release menu to save a version or restore a copy.
+Each browser retains up to 12 versions per song for up to 30 days. **Settings → Recently deleted**
+can restore deleted songs for 30 days. Clearing the site's local data removes this history.
+
 ### Accounts and AI covers
 
 Signing in (Google and Apple, through Convex Auth) and AI cover art both run on the Convex
@@ -110,8 +123,6 @@ is what a phone build gets.
 
 - The phone engine: `src/engine/engine.ts`, `src/data/db.ts`, `src/data/files.ts`,
   `src/cover/compose.ts` and `src/snippet/video.ts` are stand-ins.
-- Restoring a backup. Signing in links a device's backup to the account, but it is still
-  one-way and cannot be brought back onto another device.
 - Paying for AI. The free allowance is enforced on the server; the purchase that lifts it is not built.
 - Sign-in on the phone build is written (it returns through `bounce://auth`) but has not been run on a device.
 - Tuning vocals to the key, removing beat bleed from the mic and transcribing takes.

@@ -1,11 +1,13 @@
 import { useEffect, type ReactNode } from 'react';
 import { ConvexAuthProvider } from '@convex-dev/auth/react';
-import { useConvexAuth, useMutation } from 'convex/react';
+import { Platform } from 'react-native';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { router, useGlobalSearchParams, usePathname, type Href } from 'expo-router';
 
 import { api } from '../../convex/_generated/api';
 import { useLibrary, useReady } from '@/data/store';
 
+import { startCloud } from './cloud';
 import { convex } from './backend';
 import { sessionStorage } from './storage';
 
@@ -15,10 +17,17 @@ function ClaimBackup() {
   const ready = useReady();
   const deviceId = useLibrary((l) => l.settings.deviceId);
   const secret = useLibrary((l) => l.settings.deviceSecret);
+  const sync = useLibrary(l => l.settings.backup && l.cloud?.enabled ? l.cloud.account : null);
+  const me = useQuery(api.users.me, isAuthenticated && sync ? {} : 'skip');
+  const account = me?.id;
+  useEffect(() => {
+    if (Platform.OS === 'web' && ready && convex && account && account === sync)
+      return startCloud(convex, account);
+  }, [ready, account, sync, deviceId]);
   const claim = useMutation(api.backup.claim);
   useEffect(() => {
-    if (isAuthenticated && ready) void claim({ deviceId, secret }).catch(() => {});
-  }, [isAuthenticated, ready, deviceId, secret, claim]);
+    if (isAuthenticated && ready && !sync) void claim({ deviceId, secret }).catch(() => {});
+  }, [isAuthenticated, ready, deviceId, secret, claim, sync]);
   return null;
 }
 

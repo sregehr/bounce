@@ -299,6 +299,7 @@ export default function Vault() {
             <DotMenu
               label={`More for ${p.name}`}
               items={[
+                { label: 'Version history', onPress: () => router.push({ pathname: '/history', params: { id: p.id } }) },
                 { label: 'Edit image', onPress: () => editImage(p) },
                 { label: 'Delete', danger: true, onPress: () => removeProject(p.id) },
               ]}

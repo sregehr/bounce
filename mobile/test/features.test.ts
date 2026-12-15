@@ -148,7 +148,7 @@ async function undoTests() {
   for (let i = 0; i < 60; i++) setCompBar(p.id, i % 8, i % 2 ? 't3' : null);
   back();
   await new Promise((r) => setTimeout(r, 10));
-  check('once a delete is too far back to undo, its audio is removed', !(await blobs.get('take-2')));
+  check('history retains take audio after it falls out of undo', !!(await blobs.get('take-2')));
 
   // Deleting the beat takes everything with it.
   deleteTake(p.id, 't3');

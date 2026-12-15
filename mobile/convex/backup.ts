@@ -1,3 +1,4 @@
+import { claimed } from "./cleanup";
 import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
@@ -149,6 +150,7 @@ export const saveFile = mutation({
     await requireOwner(ctx, deviceId, secret);
     const stored = await storedFile(ctx, storageId);
     if (!stored) throw new Error("That upload was not found.");
+    if (await claimed(ctx, storageId)) throw new Error("This file is already registered.");
     const refuse = async (why: "too_big" | "full") => {
       await ctx.storage.delete(storageId);
       return why;
@@ -211,8 +213,8 @@ export const removeProject = mutation({
         .withIndex("by_device_key", (q) => q.eq("deviceId", deviceId).eq("key", key))
         .unique();
       if (!file) continue;
-      await ctx.storage.delete(file.storageId);
       await ctx.db.delete(file._id);
+      if (!(await claimed(ctx, file.storageId))) await ctx.storage.delete(file.storageId);
       used.bytes -= file.size;
       used.files -= 1;
     }
@@ -241,10 +243,10 @@ export const summary = query({
 /** Links this device's backup to whoever is signed in on it. */
 export const claim = mutation({
   args: owner,
-  returns: v.null(),
+  returns: v.boolean(),
   handler: async (ctx, { deviceId, secret }) => {
     const userId = await getAuthUserId(ctx);
-    if (!userId) return null;
+    if (!userId) return false;
     await requireOwner(ctx, deviceId, secret);
     const existing = await ctx.db
       .query("devices")
@@ -252,7 +254,7 @@ export const claim = mutation({
       .unique();
     // A device stays with the first account that claimed it.
     if (!existing) await ctx.db.insert("devices", { deviceId, userId });
-    return null;
+    return !existing || existing.userId === userId;
   },
 });
 
@@ -275,8 +277,8 @@ export const erase = mutation({
       .take(100);
     const used = await usage(ctx, deviceId);
     for (const file of files) {
-      await ctx.storage.delete(file.storageId);
       await ctx.db.delete(file._id);
+      if (!(await claimed(ctx, file.storageId))) await ctx.storage.delete(file.storageId);
       used.bytes -= file.size;
       used.files -= 1;
     }

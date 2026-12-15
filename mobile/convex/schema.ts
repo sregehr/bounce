@@ -32,6 +32,18 @@ export default defineSchema({
     .index("by_device", ["deviceId"])
     .index("by_user", ["userId"]),
 
+  // A small reactive index. Content and file references are read only for changed projects.
+  // Deleted heads stay in the index so a long-offline device cannot resurrect a deletion.
+  cloudHeads: defineTable({
+    userId: v.id("users"), projectId: v.string(), revision: v.number(), deleted: v.boolean(),
+  }).index("by_owner", ["userId", "projectId"]),
+  cloudBodies: defineTable({
+    head: v.id("cloudHeads"), data: v.string(),
+  }).index("by_head", ["head"]),
+  cloudFiles: defineTable({
+    head: v.id("cloudHeads"), key: v.string(), storageId: v.id("_storage"),
+  }).index("by_head", ["head"]).index("by_storage", ["storageId"]),
+
   // The beats and takes tables below have no owner yet; they get an owner field and index
   // before this is deployed anywhere shared.
   beats: defineTable({
@@ -69,7 +81,7 @@ export default defineSchema({
 
   // Backup of the app's local library, kept under a random id made on each device and readable
   // only with that device's secret. Signing in links the id to the account (the devices table);
-  // restoring onto another device is not built yet.
+  // account sync is a separate opt-in and never exposes a device restore code.
   backupProjects: defineTable({
     deviceId: v.string(),
     localId: v.string(),

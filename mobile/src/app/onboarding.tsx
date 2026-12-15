@@ -8,7 +8,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Cable, Mic, Import, ArrowRight, AudioLines, ChevronLeft } from 'lucide-react-native';
 import { Action } from '@/ui/Actions';
 import { backupAvailable } from '@/data/backup';
-import { importBeat } from '@/data/beats';
+import { DemoAction } from '@/ui/AddBeat';
+import { importBeat, openDemo } from '@/data/beats';
 import type { Project } from '@/data/model';
 import { setProfile, useLibrary } from '@/data/store';
 import { measureLatency, openInput, reportedLatencyMs, setPair, useEngine } from '@/engine/engine';
@@ -23,7 +24,7 @@ import { useTextScale } from '@/ui/type';
 import { C } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 
-// The first launch is one screen: what WAVFWD is, and the two ways to bring in a beat. Everything it used to ask first
+// The first launch is one screen: what WAVFWD is, and how to start a session. Everything it used to ask first
 // (a name, an account, the microphone, the timing) is asked where it is needed. The two setup steps remain, as a sheet.
 type StepId = 'welcome' | 'sound' | 'timing';
 
@@ -93,7 +94,7 @@ function Onboarding() {
       <Action
         icon={Import}
         variant="outline"
-        label={start.busy ? 'Opening…' : 'Import file'}
+        label="Import file"
         style={{ flexGrow: 1, flexBasis: 132 * scale }}
         disabled={start.busy}
         onPress={() => finish(importBeat)}
@@ -153,8 +154,10 @@ function Onboarding() {
                         />
                         {file}
                       </View>
+                      <DemoAction disabled={start.busy} onPress={() => finish(openDemo)} />
                     </>
                   )}
+                  {start.busy && <Muted center>Opening audio…</Muted>}
                   {start.error && (
                     <Txt center size={14} color={C.recText}>
                       {start.error}

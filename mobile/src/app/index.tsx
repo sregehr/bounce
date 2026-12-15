@@ -4,14 +4,14 @@ import { router, useIsFocused, useNavigation } from 'expo-router';
 import { ArrowRight, Cable, Disc3, Import, Mic, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from 'lucide-react-native';
 
 import { CoverImage } from '@/cover/CoverImage';
-import { importAudio, importBeat } from '@/data/beats';
+import { importAudio, importBeat, openDemo } from '@/data/beats';
 import { tempoLine } from '@/data/labels';
 import type { Project } from '@/data/model';
 import { useSong } from '@/data/song';
 import { activeTake, openSong, removeProject, setCurrent, useLibrary, useSaveError } from '@/data/store';
 import { stopTransport, useEngine, seek, toggle } from '@/engine/engine';
 import { Action, Tabs } from '@/ui/Actions';
-import { useFileDrop } from '@/ui/AddBeat';
+import { DemoAction, useFileDrop } from '@/ui/AddBeat';
 import { DotMenu } from '@/ui/DotMenu';
 import { useStopOnLeave, useTask } from '@/ui/hooks';
 import { Muted, RoundPlay, SeekTrack, Txt, s } from '@/ui/kit';
@@ -101,15 +101,15 @@ export default function Library() {
   const focused = useIsFocused();
   const navigation = useNavigation();
   useStopOnLeave();
-  const addTrack = (file?: File) => {
+  const addTrack = (load: typeof importBeat) => {
     if (!focused || task.busy) return;
     return task.run(async () => {
-      const project = await (file ? importAudio(file.name, file) : importBeat());
+      const project = await load();
       if (project && navigation.isFocused()) router.push('/song');
     });
   };
-  useFileDrop(addTrack);
-  const pickTrack = () => addTrack();
+  useFileDrop((file) => addTrack(() => importAudio(file.name, file)));
+  const pickTrack = () => addTrack(importBeat);
   const connectGear = () => router.push('/capture');
   const secondary = { flexGrow: 1, flexBasis: 146 * scale, backgroundColor: '#090a0ae6' };
   const q = query.toLowerCase().trim();
@@ -183,6 +183,7 @@ export default function Library() {
                 />
                 <Action icon={Import} label="Import file" variant="outline" onPress={pickTrack} disabled={task.busy} style={secondary} />
               </View>
+              <DemoAction disabled={task.busy} onPress={() => addTrack(openDemo)} />
             </EmptyCollection>
           ) : (
             <>

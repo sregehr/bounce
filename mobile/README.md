@@ -16,6 +16,10 @@ npm run web           # the app, at http://localhost:8081
 `npx convex dev` runs a local server without an account when you are not logged in to Convex.
 The app works without it: everything is saved in the browser, and backup simply waits.
 
+## Demo track
+
+[Chopped Soul by sregehr](https://suno.com/s/R8F3bQFNx0qwunvQ) is the only demo. The web app loads the full stereo MP3 from `public/demo/chopped-soul.mp3` on demand. Opening the demo again returns to the existing session.
+
 ## Publish the web app
 
 Run `npm run deploy` from the repository root with Wrangler authenticated and the production Convex deploy key in the ignored `.deploy-key.local` file. This builds the Expo app against Convex and publishes the `wavfwd` Worker at [wavfwd.stefanstudio.com](https://wavfwd.stefanstudio.com).

@@ -42,10 +42,10 @@ export async function savePcm(key: string, channels: Float32Array[], sampleRate:
 export class TooShort extends Error {}
 
 /** Trims, measures and stores a beat, and makes a project for it. */
-export async function addBeat(audio: Pcm, info: { source: 'capture' | 'import'; label: string; name: string; clipped?: boolean }): Promise<Project> {
+export async function addBeat(audio: Pcm, info: { source: Beat['source']; label: string; name: string; clipped?: boolean }): Promise<Project> {
   const left = audio.channels[0];
   const right = audio.channels[1] ?? audio.channels[0];
-  const range = trimRange([left, right], audio.sampleRate);
+  const range = info.source === 'demo' ? { start: 0, end: left.length } : trimRange([left, right], audio.sampleRate);
   const length = range.end - range.start;
   if (!length) throw new TooShort(info.source === 'capture' ? 'No sound detected. Check your input channels and gain, then play the beat again.' : 'No sound detected in this file. Try another track.');
   if (length < audio.sampleRate * 1) throw new TooShort('That was under a second of sound. Try again and let the beat play.');

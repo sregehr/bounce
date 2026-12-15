@@ -6,13 +6,43 @@ import { sniffAudio, SNIFF_BYTES } from '@/dsp/sniff';
 import { decode } from '@/engine/engine';
 
 import { importRefusal, MAX_IMPORT_SECONDS, TOO_LONG } from './importLimit';
+import type { Project } from './model';
 import { addBeat } from './studio';
-import { getLibrary, nextBeatName } from './store';
+import { getLibrary, nextBeatName, setCurrent } from './store';
 
 function freeName(base: string) {
   const used = new Set(getLibrary().projects.map((p) => p.name));
   if (!used.has(base)) return base;
   for (let n = 2; ; n++) if (!used.has(`${base} ${n}`)) return `${base} ${n}`;
+}
+
+export const DEMO_TITLE = 'Chopped Soul';
+const DEMO_FILE = '/demo/chopped-soul.mp3';
+
+/** Keep the user's edits and takes when they return to the demo, even after renaming it. */
+export async function openDemo() {
+  const session = getLibrary().projects.find((p) => !p.saved && p.beat.source === 'demo' && p.beat.sourceLabel === DEMO_FILE);
+  if (session) {
+    setCurrent(session.id);
+    return session;
+  }
+
+  // Two screens can request the demo while its first download is still in progress.
+  return openingDemo ??= loadDemo().finally(() => { openingDemo = null; });
+}
+
+let openingDemo: Promise<Project> | null = null;
+
+async function loadDemo() {
+  let pcm;
+  try {
+    const response = await fetch(DEMO_FILE);
+    if (!response.ok) throw new Error(String(response.status));
+    pcm = await decode(await response.arrayBuffer());
+  } catch {
+    throw new Error(`Couldn’t load ${DEMO_TITLE}. Check your connection and try again.`);
+  }
+  return addBeat(pcm, { source: 'demo', label: DEMO_FILE, name: freeName(DEMO_TITLE) });
 }
 
 // In a browser, "audio/*" makes iPhone offer the photo library and the video camera, because iOS has

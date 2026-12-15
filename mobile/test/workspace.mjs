@@ -96,7 +96,39 @@ try {
   await page.goto(process.env.BASE ?? 'http://localhost:8081', { waitUntil: 'domcontentloaded' });
   await see('Record vocals');
   await sleep(800);
-  if (process.argv[2] === 'recovery') {
+  if (process.argv[2] === 'demo') {
+    const demo = 'Open demo · Chopped Soul';
+    const requests = [];
+    page.on('request', (req) => {
+      const path = new URL(req.url()).pathname;
+      if (path.startsWith('/demo/')) requests.push(path);
+    });
+    await size(390, 844);
+    await target(demo);
+    await shot('demo-welcome');
+    await tap('Open Library');
+    await see('Start your first session');
+    await shot('demo-library');
+    assert.equal(requests.length, 0);
+    await tap(demo);
+    await see('Lyrics');
+    await tap('Play');
+    await tap('Pause');
+    const saved = await current();
+    assert.equal(saved.name, 'Chopped Soul');
+    assert.equal(saved.beat.source, 'demo');
+    assert.ok(Math.abs(saved.beat.durationSec - 157.48) < 0.2);
+    assert.equal(saved.beat.channels, 2);
+    await shot('demo-session');
+    await tap('Library');
+    await size(1440, 900);
+    await tap('New session');
+    await tap(demo);
+    await see('Lyrics');
+    await sleep(600);
+    assert.equal((await current()).id, saved.id);
+    assert.deepEqual(requests, ['/demo/chopped-soul.mp3']);
+  } else if (process.argv[2] === 'recovery') {
     await upload('Night bus');
     await tap('Lyrics');
     await page.focus('textarea[aria-label="Lyrics"]');

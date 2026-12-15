@@ -324,7 +324,7 @@ async function tapTrack(label, fraction) {
 }
 
 async function checkBeatChoices() {
-  log((await showing('Capture from your gear')) && (await showing('Import a file')) && !/demo/i.test(await text()), 'Capture and Import are available without demos');
+  log((await showing('Capture from your gear')) && (await showing('Import a file')) && (await showing('Open demo · Chopped Soul')), 'Capture, Import and Chopped Soul are available');
 }
 
 async function onboarding() {

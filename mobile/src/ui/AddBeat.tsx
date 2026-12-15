@@ -2,14 +2,22 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { Disc3 } from 'lucide-react-native';
 
-import { importAudio, importBeat } from '@/data/beats';
+import { DEMO_TITLE, importAudio, importBeat, openDemo } from '@/data/beats';
 
+import { Action } from './Actions';
 import { useTask } from './hooks';
 import { Btn, Eyebrow, Muted, NavLink, Screen, Txt, go, s, type Nav } from './kit';
 import { Sleeve } from './Logo';
 import { C } from './theme';
 import { useWide } from './wide';
+
+/** The bundled MP3 and audio decoder are available in the web app. */
+export function DemoAction({ disabled, onPress }: { disabled: boolean; onPress: () => void }) {
+  if (Platform.OS !== 'web') return null;
+  return <Action icon={Disc3} label={`Open demo · ${DEMO_TITLE}`} disabled={disabled} onPress={onPress} />;
+}
 
 const stroke = { stroke: C.accent, strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', fill: 'none' } as const;
 
@@ -89,9 +97,11 @@ export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Giv
   const open = shown ?? own;
   const setOpen = (next: boolean) => (onOpen ? onOpen(next) : setOwn(next));
   const task = useTask();
-  const add = () => task.run(async () => void ((await importBeat()) && router.push('/song')));
+  const add = (load: typeof importBeat) => task.run(async () => {
+    if (await load()) router.push('/song');
+  });
   const wide = useWide();
-  useFileDrop((file) => !task.busy && task.run(async () => void ((await importAudio(file.name, file)) && router.push('/song'))));
+  useFileDrop((file) => !task.busy && add(() => importAudio(file.name, file)));
   // An import that is running or has failed keeps the tiles in view, so its progress and its error are seen.
   if (fold && !open && !task.busy && !task.error) return led ? null : <Btn kind="outline" label="New beat" onPress={() => setOpen(true)} style={{ flex: 0 }} />;
   return (
@@ -109,8 +119,9 @@ export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Giv
       )}
       <View style={[s.row, { gap: 10 }]}>
         <Create icon="capture" label="Capture" name="Capture from your gear" to="/capture" disabled={task.busy} />
-        <Create icon="file" label="Import" name="Import a file" busy={task.busy} onPress={add} />
+        <Create icon="file" label="Import" name="Import a file" busy={task.busy} onPress={() => add(importBeat)} />
       </View>
+      <DemoAction disabled={task.busy} onPress={() => add(openDemo)} />
       {task.error && (
         <Txt size={13} color={C.recText}>
           {task.error}

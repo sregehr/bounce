@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { AppState, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
@@ -85,6 +85,8 @@ function Strands({ focused }: { focused: boolean }) {
 
 export function LibraryWaves({ focused, rail }: { focused: boolean; rail: number }) {
   const { width, height } = useWindowDimensions();
+  // Library and Releases can both be mounted in the navigation stack.
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const center = (width + rail) / 2;
   const rx = Math.max(340, (width - rail) * 0.46);
   const ry = Math.max(320, height * 0.4);
@@ -93,12 +95,12 @@ export function LibraryWaves({ focused, rail }: { focused: boolean; rail: number
     <View aria-hidden pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#030404' }]}>
       <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
         <Defs>
-          <RadialGradient id="quiet" cx="50%" cy="50%" r="50%">
+          <RadialGradient id={`quiet-${id}`} cx="50%" cy="50%" r="50%">
             <Stop offset="0" stopColor="#030404" />
             <Stop offset="0.5" stopColor="#030404" stopOpacity={0.97} />
             <Stop offset="1" stopColor="#030404" stopOpacity={0} />
           </RadialGradient>
-          <LinearGradient id="shade" x1="0%" y1="0%" x2="0%" y2="100%">
+          <LinearGradient id={`shade-${id}`} x1="0%" y1="0%" x2="0%" y2="100%">
             <Stop offset="0" stopColor="#030404" stopOpacity={0.94} />
             <Stop offset={header} stopColor="#030404" stopOpacity={0.79} />
             <Stop offset={header + 0.11} stopColor="#030404" stopOpacity={0} />
@@ -107,8 +109,8 @@ export function LibraryWaves({ focused, rail }: { focused: boolean; rail: number
           </LinearGradient>
         </Defs>
         <Strands focused={focused} />
-        <Rect x={center - rx} y={height * 0.54 - ry} width={rx * 2} height={ry * 2} fill="url(#quiet)" />
-        <Rect width="100%" height="100%" fill="url(#shade)" />
+        <Rect x={center - rx} y={height * 0.54 - ry} width={rx * 2} height={ry * 2} fill={`url(#quiet-${id})`} />
+        <Rect width="100%" height="100%" fill={`url(#shade-${id})`} />
         {rail > 0 && <Rect width={rail} height="100%" fill="#030404" opacity={0.84} />}
       </Svg>
     </View>

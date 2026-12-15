@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import { router, type Href } from 'expo-router';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { router, useIsFocused, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 
@@ -10,7 +10,9 @@ import type { Project } from '@/data/model';
 import { songLead, songsIn } from '@/data/songs';
 import { openSong, removeProject, setCurrent, useLibrary } from '@/data/store';
 import { DotMenu } from '@/ui/DotMenu';
-import { EmptyVault } from '@/ui/EmptyVault';
+import { EmptyCollection } from '@/ui/EmptyCollection';
+import { LibraryWaves } from '@/ui/LibraryWaves';
+import { Workspace } from '@/ui/TabBar';
 import { Btn, Eyebrow, Field, Foot, Muted, NavLink, PlayIcon, Screen, TopBar, Txt, s } from '@/ui/kit';
 import { useStopOnLeave, useTransport } from '@/ui/hooks';
 import { DeletedToast } from '@/ui/parts';
@@ -140,34 +142,14 @@ export default function Vault() {
     openSong(p.id);
     router.push('/cover');
   };
-  // With nothing finished yet, the Vault points at the step that gets a song here.
-  const next = songLead(library);
-  const start = () => {
-    if (next.id) setCurrent(next.id);
-    router.push(next.to);
-  };
-
-  const empty =
-        all.length === 0 ? (
-          // One centred column: the picture, what the Vault is for, and the step that gets a song here.
-          <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24 }}>
-            <View style={{ width: '100%', maxWidth: 400, alignItems: 'center', gap: 14 }}>
-              <EmptyVault width={wide ? 300 : 240} />
-              <Txt size={22} w="display" center style={{ marginTop: 6 }}>
-                Nothing finished yet
-              </Txt>
-              <Muted center>Save a release from a session to keep a copy of your mix here. Your original recordings stay in Library.</Muted>
-              <Btn label={next.to === '/song' ? 'Open your song' : 'Add a beat'} onPress={start} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} />
-            </View>
-          </View>
-        ) : (
-          shown.length === 0 && (
-            <View style={{ paddingVertical: 20, gap: 12 }}>
-              <Btn kind="outline" label="Clear search" onPress={() => setQuery('')} />
-              <Muted size={13}>{`No release matches “${query}”.`}</Muted>
-            </View>
-          )
-        );
+  const focused = useIsFocused();
+  const { width, height } = useWindowDimensions();
+  const noResults = shown.length === 0 && (
+    <View style={{ paddingVertical: 20, gap: 12 }}>
+      <Btn kind="outline" label="Clear search" onPress={() => setQuery('')} />
+      <Muted size={13}>{`No release matches “${query}”.`}</Muted>
+    </View>
+  );
 
   // With no songs yet the page is about getting the first one here, so only a backup that needs attention is mentioned.
   const none = all.length === 0;
@@ -179,6 +161,33 @@ export default function Vault() {
       </Foot>
   );
 
+  if (none) {
+    const compact = height < 550;
+    const roomy = width >= 640;
+    const next = songLead(library);
+    const start = () => {
+      if (next.id) setCurrent(next.id);
+      router.push(next.to);
+    };
+    return (
+      <Workspace background={(rail) => <LibraryWaves focused={focused} rail={rail} />}>
+        <View style={{ flex: 1, paddingHorizontal: roomy ? 32 : 18, paddingTop: compact ? 6 : roomy ? 26 : 14, gap: compact ? 6 : 12 }}>
+          <Txt w="heavy" size={roomy && !compact ? 56 : 38} ls={-0.06}>Releases</Txt>
+          <EmptyCollection
+            title="Nothing finished yet"
+            description="Save a release from a session to keep a copy of your mix here. Your original recordings stay in Library."
+          >
+            <View style={{ width: '100%', maxWidth: 370 }}>
+              <Btn label={next.id ? 'Open your song' : 'Add a beat'} onPress={start} style={{ flexGrow: 0, flexBasis: 'auto' }} />
+            </View>
+            {foot}
+          </EmptyCollection>
+        </View>
+        <DeletedToast />
+      </Workspace>
+    );
+  }
+
   // Wide: the songs as a grid of covers, and the open one playing in a panel docked on the right.
   if (wide) {
     const column = 18;
@@ -187,18 +196,16 @@ export default function Vault() {
       <Screen scroll={false} gap={0} style={{ flexDirection: 'row', paddingTop: 0, paddingRight: 0, paddingBottom: 0 }}>
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1, gap: 22, paddingTop: under + 24, paddingRight: all.length ? 32 : insets.right + 40, paddingBottom: above }}
+          contentContainerStyle={{ flexGrow: 1, gap: 22, paddingTop: under + 24, paddingRight: 32, paddingBottom: above }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           <TopBar
             left="Releases"
             right={
-              all.length > 0 && (
-                <View style={{ width: 320 }}>
-                  <Field label="Search your songs" value={query} onChangeText={setQuery} placeholder="Search: a title, a style, a line" returnKeyType="search" autoCorrect={false} />
-                </View>
-              )
+              <View style={{ width: 320 }}>
+                <Field label="Search your songs" value={query} onChangeText={setQuery} placeholder="Search: a title, a style, a line" returnKeyType="search" autoCorrect={false} />
+              </View>
             }
           />
 
@@ -227,30 +234,28 @@ export default function Vault() {
                 );
               })}
           </View>
-          {empty && (all.length === 0 ? empty : <View style={{ maxWidth: 520 }}>{empty}</View>)}
+          {noResults && <View style={{ maxWidth: 520 }}>{noResults}</View>}
 
           {foot}
         </ScrollView>
 
-        {all.length > 0 && (
-          <ScrollView
-            accessibilityLabel="Now playing"
-            style={{ flexGrow: 0, width: DOCK + insets.right, backgroundColor: C.surface, borderLeftWidth: 1, borderLeftColor: C.border }}
-            contentContainerStyle={{ flexGrow: 1, gap: 16, paddingLeft: DOCK_PAD, paddingRight: DOCK_PAD + insets.right, paddingTop: under + DOCK_PAD, paddingBottom: above }}
-            showsVerticalScrollIndicator={false}
-          >
-            {docked ? (
-              <Docked key={docked.id} project={docked} autoplay={asked === docked.id} open={play} toggleRef={toggleRef} onRemove={() => removeProject(docked.id)} />
-            ) : (
-              <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
-                <Txt size={22} w="display" center>
-                  Pick a song
-                </Txt>
-                <Muted center>Tap one in the list and it plays here.</Muted>
-              </View>
-            )}
-          </ScrollView>
-        )}
+        <ScrollView
+          accessibilityLabel="Now playing"
+          style={{ flexGrow: 0, width: DOCK + insets.right, backgroundColor: C.surface, borderLeftWidth: 1, borderLeftColor: C.border }}
+          contentContainerStyle={{ flexGrow: 1, gap: 16, paddingLeft: DOCK_PAD, paddingRight: DOCK_PAD + insets.right, paddingTop: under + DOCK_PAD, paddingBottom: above }}
+          showsVerticalScrollIndicator={false}
+        >
+          {docked ? (
+            <Docked key={docked.id} project={docked} autoplay={asked === docked.id} open={play} toggleRef={toggleRef} onRemove={() => removeProject(docked.id)} />
+          ) : (
+            <View style={{ flex: 1, justifyContent: 'center', gap: 8 }}>
+              <Txt size={22} w="display" center>
+                Pick a song
+              </Txt>
+              <Muted center>Tap one in the list and it plays here.</Muted>
+            </View>
+          )}
+        </ScrollView>
         <DeletedToast />
       </Screen>
     );
@@ -259,16 +264,14 @@ export default function Vault() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
     <Screen gap={16}>
-      <TopBar left="Releases" right={all.length ? <Eyebrow accent>{plural(all.length, 'song')}</Eyebrow> : null} />
+      <TopBar left="Releases" right={<Eyebrow accent>{plural(all.length, 'song')}</Eyebrow>} />
 
-      {all.length > 0 && (
-        <View style={{ gap: 6 }}>
-          <Eyebrow>Search your songs</Eyebrow>
-          <Field label="Search your songs" value={query} onChangeText={setQuery} placeholder="A title, a style, a line" returnKeyType="search" autoCorrect={false} />
-        </View>
-      )}
+      <View style={{ gap: 6 }}>
+        <Eyebrow>Search your songs</Eyebrow>
+        <Field label="Search your songs" value={query} onChangeText={setQuery} placeholder="A title, a style, a line" returnKeyType="search" autoCorrect={false} />
+      </View>
 
-      <View style={all.length === 0 && { flexGrow: 1 }}>
+      <View>
         {shown.map((p) => (
           <View key={p.id} style={[s.row, { gap: 4, minHeight: 84, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 10, marginBottom: 10, borderWidth: 1, borderColor: library.songId === p.id ? C.accent : C.line }]}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.name}`} onPress={() => open(p)} style={[s.row, { flex: 1, gap: 14, minHeight: 84 }]}>
@@ -302,7 +305,7 @@ export default function Vault() {
             />
           </View>
         ))}
-        {empty}
+        {noResults}
       </View>
 
       {foot}

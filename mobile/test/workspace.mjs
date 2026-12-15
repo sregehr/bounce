@@ -96,7 +96,29 @@ try {
   await page.goto(process.env.BASE ?? 'http://localhost:8081', { waitUntil: 'domcontentloaded' });
   await see('Record vocals');
   await sleep(800);
-  if (process.argv[2] === 'empty') {
+  if (process.argv[2] === 'empty-releases') {
+    await tap('Open Library');
+    await tap('Releases');
+    await see('Nothing finished yet');
+    await target('Add a beat');
+    for (const [w, h] of [[390, 844], [834, 1194], [1127, 987], [1440, 900], [844, 390]]) {
+      await size(w, h);
+      const waves = () => page.evaluate(() => [...document.querySelectorAll('svg')].find(el =>
+        el.getBoundingClientRect().width === innerWidth && el.getBoundingClientRect().height === innerHeight
+      )?.querySelector('path')?.getAttribute('d'));
+      const before = await waves();
+      assert.ok(before, 'Full-screen wave background at ' + w);
+      await shot('releases-' + w);
+      assert.equal(before === await waves(), !!process.env.STILL);
+    }
+    await size(1127, 987);
+    await tap('Library');
+    await upload('Night bus');
+    await tap('Releases');
+    await tap('Open your song');
+    await see('Record vocals');
+    assert.equal(new URL(page.url()).pathname, '/song');
+  } else if (process.argv[2] === 'empty') {
     await size(390, 844);
     await shot('welcome-phone');
     await tap('Open Library');

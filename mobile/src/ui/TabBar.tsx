@@ -57,11 +57,13 @@ export function TopNav() {
   const path = usePathname();
   const insets = useSafeAreaInsets();
   const recording = useEngine((e) => e.take.mode !== 'idle' || e.capture.status !== 'idle');
+  const emptyReleases = useLibrary((l) => path === '/vault' && !l.projects.some((p) => p.saved));
   const guarded = useGuarded();
   const holding = useRecordControl()?.holding;
   const booth = useArtistViewOpen();
   if (
     !tabFor(path) ||
+    emptyReleases ||
     ['/', '/song', '/playback', '/profile', '/settings'].includes(path) ||
     guarded ||
     recording ||
@@ -121,7 +123,7 @@ export function Workspace({ children, session, onNew, background }: {
               <Logo width={155} />
             </Pressable>
             <Action variant="rail" icon={Library} label="Library" onPress={home} selected={path === '/'} />
-            <Action variant="rail" icon={Disc3} label="Releases" onPress={() => router.navigate('/vault')} />
+            <Action variant="rail" icon={Disc3} label="Releases" selected={path === '/vault'} onPress={() => router.navigate('/vault')} />
             <Action variant="rail" icon={Plus} label="New session" onPress={onNew ?? (() => router.push('/onboarding'))} />
             {recent.length > 0 && (
               <>

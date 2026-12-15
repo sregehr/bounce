@@ -16,7 +16,7 @@ import { DotMenu } from '@/ui/DotMenu';
 import { useStopOnLeave, useTask } from '@/ui/hooks';
 import { Muted, RoundPlay, SeekTrack, Txt, s } from '@/ui/kit';
 import { LibraryWaves } from '@/ui/LibraryWaves';
-import { Logo } from '@/ui/Logo';
+import { EmptyCollection } from '@/ui/EmptyCollection';
 import { DeletedToast, SwipeRow } from '@/ui/parts';
 import { Workspace } from '@/ui/TabBar';
 import { C, F, clock, dayLabel, plural, timecode } from '@/ui/theme';
@@ -165,14 +165,7 @@ export default function Library() {
             <Txt color={task.busy ? C.accent : C.recText}>{error ? 'Changes aren’t saving. ' + error : (task.error ?? 'Importing audio…')}</Txt>
           )}
           {!projects.length ? (
-            <ScrollView contentContainerStyle={{ alignItems: 'center', flexGrow: 1, justifyContent: 'center', paddingBottom: compact ? 8 : 40, gap: compact ? 8 : 16 }}>
-              <View aria-hidden style={{ marginBottom: compact ? 0 : roomy ? 18 : 10 }}>
-                <Logo width={Math.min(width * 0.74, compact ? 228 : roomy ? 418 : 300)} />
-              </View>
-              <Txt center w="heavy" size={roomy && !compact ? 38 : 28} ls={-0.05}>
-                Start your first session
-              </Txt>
-              <Muted center>Record a beat through your audio interface, then add vocals.</Muted>
+            <EmptyCollection title="Start your first session" description="Record a beat through your audio interface, then add vocals.">
               <View style={{ width: '100%', maxWidth: sideBySide ? 590 * scale : 370 * scale, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
                 <Action
                   icon={Cable}
@@ -190,7 +183,7 @@ export default function Library() {
                 />
                 <Action icon={Import} label="Import file" variant="outline" onPress={pickTrack} disabled={task.busy} style={secondary} />
               </View>
-            </ScrollView>
+            </EmptyCollection>
           ) : (
             <>
               <View style={[s.row, { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 7, paddingHorizontal: 12, gap: 8 }]}>

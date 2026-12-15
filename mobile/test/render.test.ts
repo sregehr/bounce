@@ -1,6 +1,6 @@
 import { detectTempo } from '../src/dsp/analysis';
 import { integratedLufs, peakOf, toDb } from '../src/dsp/core';
-import { DEMO, makeDemoBeat } from '../src/dsp/demoBeat';
+import { TEST_BEAT, makeTestBeat } from './fixtures/beat';
 import { equalise } from '../src/dsp/effects';
 import { BEAT_STYLES, DEFAULT_MASTER, DEFAULT_POLISH, MASTER_STYLES, VOCAL_STYLES, summarise } from '../src/dsp/presets';
 import { renderMix, renderRaw, songLength, type RenderInput } from '../src/dsp/render';
@@ -12,9 +12,9 @@ function check(name: string, ok: boolean, detail: string) {
 }
 const finite = (channels: Float32Array[]) => channels.every((ch) => ch.every((v) => Number.isFinite(v)));
 
-const sr = DEMO.sampleRate;
-const beat = makeDemoBeat();
-const bar = Math.round((240 / DEMO.bpm) * sr);
+const sr = TEST_BEAT.sampleRate;
+const beat = makeTestBeat();
+const bar = Math.round((240 / TEST_BEAT.bpm) * sr);
 
 // A stand-in vocal: syllable-like bursts of a buzzy tone with hiss on top and background noise throughout.
 const voice = new Float32Array(Math.round(sr * 13.3));
@@ -52,7 +52,7 @@ const run = async () => {
   check('master note', mix.note.length > 20, mix.note);
   // The loop must still be in time after rendering: the tempo of the output matches the beat.
   const tempo = detectTempo((await renderMix({ ...base, include: 'instrumental' })).channels, sr);
-  check('mix keeps tempo', !!tempo && Math.abs(tempo.bpm - DEMO.bpm) < 0.3, `${tempo?.bpm.toFixed(2)} BPM`);
+  check('mix keeps tempo', !!tempo && Math.abs(tempo.bpm - TEST_BEAT.bpm) < 0.3, `${tempo?.bpm.toFixed(2)} BPM`);
 
   for (const style of MASTER_STYLES) {
     t = Date.now();
@@ -114,9 +114,9 @@ const run = async () => {
   // its whole level rises, a beat crowded where the words are lifts it more, and the beat ducks while it sings.
   {
     const withBeat = (b: Float32Array[]) => renderMix({ ...base, beat: b });
-    const bassy = makeDemoBeat();
+    const bassy = makeTestBeat();
     equalise(bassy, sr, [{ type: 'lowshelf', freq: 120, gain: 9, q: 0.7 }]);
-    const crowded = makeDemoBeat();
+    const crowded = makeTestBeat();
     for (const f of [698.5, 830.6, 1046.5, 1396.9]) for (let h = 1; h <= 6; h++) for (const ch of crowded) for (let i = 0; i < ch.length; i++) ch[i] += (Math.sin((2 * Math.PI * f * h * i) / sr) / h) * 0.08;
     const [plain, heavy, full] = [await withBeat(beat), await withBeat(bassy), await withBeat(crowded)];
     const rise = toDb(peakOf(bassy)) - toDb(peakOf(beat));

@@ -1,13 +1,9 @@
-// The three ways a beat gets into the library, shared by Home and onboarding.
+// Audio file imports, shared by Home and onboarding.
 import * as DocumentPicker from 'expo-document-picker';
 import { Platform } from 'react-native';
 
-import { detectTempo } from '@/dsp/analysis';
-import { DEMO, makeDemoBeat } from '@/dsp/demoBeat';
 import { sniffAudio, SNIFF_BYTES } from '@/dsp/sniff';
 import { decode } from '@/engine/engine';
-
-import type { DemoSong } from './demoSongs';
 
 import { importRefusal, MAX_IMPORT_SECONDS, TOO_LONG } from './importLimit';
 import { addBeat } from './studio';
@@ -17,32 +13,6 @@ function freeName(base: string) {
   const used = new Set(getLibrary().projects.map((p) => p.name));
   if (!used.has(base)) return base;
   for (let n = 2; ; n++) if (!used.has(`${base} ${n}`)) return `${base} ${n}`;
-}
-
-/** Makes the built-in demo beat. */
-export async function addDemoBeat() {
-  // Let the "working" state paint before the synthesis blocks for a moment.
-  await new Promise((r) => setTimeout(r, 30));
-  const [left, right] = makeDemoBeat();
-  return addBeat({ channels: [left, right], sampleRate: DEMO.sampleRate }, { source: 'demo', label: 'Demo beat', name: freeName(DEMO.name), trim: false });
-}
-
-/** Fetches one of the bundled demo songs and adds it as a beat. */
-export async function addDemoSong(song: DemoSong) {
-  let pcm;
-  try {
-    const response = await fetch(`/demo/${song.id}.m4a`);
-    if (!response.ok) throw new Error(String(response.status));
-    pcm = await decode(await response.arrayBuffer());
-  } catch {
-    throw new Error(`"${song.title}" could not be loaded. Check your connection and try again.`);
-  }
-  // The exact tempo comes from the audio when it agrees with the tempo the song was written at
-  // (or its half or double); otherwise the written tempo stands.
-  const heard = detectTempo(pcm.channels, pcm.sampleRate)?.bpm;
-  const factor = heard ? [1, 2, 0.5].find((f) => Math.abs((heard * f) / song.bpm - 1) < 0.03) : undefined;
-  const bpm = heard && factor ? heard * factor : song.bpm;
-  return addBeat(pcm, { source: 'demo', label: 'Demo song', name: freeName(song.title), trim: false, bpm });
 }
 
 // In a browser, "audio/*" makes iPhone offer the photo library and the video camera, because iOS has

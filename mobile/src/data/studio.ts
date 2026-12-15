@@ -41,15 +41,15 @@ export async function savePcm(key: string, channels: Float32Array[], sampleRate:
 export class TooShort extends Error {}
 
 /** Trims, measures and stores a beat, and makes a project for it. */
-export async function addBeat(audio: Pcm, info: { source: Beat['source']; label: string; name: string; clipped?: boolean; trim?: boolean; bpm?: number; key?: string }): Promise<Project> {
+export async function addBeat(audio: Pcm, info: { source: 'capture' | 'import'; label: string; name: string; clipped?: boolean }): Promise<Project> {
   const left = audio.channels[0];
   const right = audio.channels[1] ?? audio.channels[0];
-  const range = info.trim === false ? { start: 0, end: left.length } : trimRange([left, right], audio.sampleRate);
+  const range = trimRange([left, right], audio.sampleRate);
   const length = range.end - range.start;
   if (length < audio.sampleRate * 1) throw new TooShort('That was under a second of sound. Try again and let the beat play.');
   const channels: Stereo = [left.slice(range.start, range.end), right.slice(range.start, range.end)];
-  const tempo = info.bpm ? { bpm: info.bpm } : detectTempo(channels, audio.sampleRate);
-  const key = info.key ?? detectKey(channels, audio.sampleRate)?.name ?? null;
+  const tempo = detectTempo(channels, audio.sampleRate);
+  const key = detectKey(channels, audio.sampleRate)?.name ?? null;
   const fileKey = `beat-${newId()}`;
   await savePcm(fileKey, channels, audio.sampleRate);
   const peak = peakOf(channels);
@@ -65,7 +65,7 @@ export async function addBeat(audio: Pcm, info: { source: Beat['source']; label:
       lufs: integratedLufs(channels, audio.sampleRate),
       clipped: !!info.clipped || peak >= 0.999,
       trimmedSec: (left.length - length) / audio.sampleRate,
-      leadSec: info.trim === false ? 0 : Math.min(0.02, range.start / audio.sampleRate),
+      leadSec: Math.min(0.02, range.start / audio.sampleRate),
       wave: wavePeaks(channels, 120),
       bpm: tempo ? Math.round(tempo.bpm * 100) / 100 : null,
       musicalKey: key,

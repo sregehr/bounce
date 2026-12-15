@@ -4,8 +4,6 @@ import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 
 import { importAudio, importBeat } from '@/data/beats';
-import { beatsIn } from '@/data/songs';
-import { useLibrary } from '@/data/store';
 
 import { useTask } from './hooks';
 import { Btn, Eyebrow, Muted, NavLink, Screen, Txt, go, s, type Nav } from './kit';
@@ -24,14 +22,6 @@ const ICONS = {
   ),
   // An arrow dropping into a tray.
   file: <Path d="M12 3v11m0 0l-4-4m4 4l4-4M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3" {...stroke} />,
-  // A note.
-  demo: (
-    <>
-      <Path d="M9 18V5l11-2v13" {...stroke} />
-      <Circle cx={6.5} cy={18} r={2.5} {...stroke} />
-      <Circle cx={17.5} cy={16} r={2.5} {...stroke} />
-    </>
-  ),
 } satisfies Record<string, ReactNode>;
 
 /** One of the ways to start a song, as a tile in the row at the top of Home. `name` is what it is called in full. */
@@ -89,7 +79,7 @@ function useFileDrop(onFile: (file: File) => void) {
 }
 
 /**
- * The three ways to bring a beat in, as a row of tiles. Home leads with it while there is no beat, and so does any
+ * The two ways to bring a beat in, as a row of tiles. Home leads with it while there is no beat, and so does any
  * screen with no song to show. With `fold`, for a Home that already has beats, it is one "New beat" button that opens the tiles.
  */
 export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Given, the tiles are opened from somewhere else, and folded it shows nothing. */ open?: boolean; onOpen?: (open: boolean) => void }) {
@@ -97,7 +87,6 @@ export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Giv
   const led = shown !== undefined;
   const open = shown ?? own;
   const setOpen = (next: boolean) => (onOpen ? onOpen(next) : setOwn(next));
-  const any = useLibrary((l) => beatsIn(l.projects).length > 0);
   const task = useTask();
   const add = () => task.run(async () => void ((await importBeat()) && router.push('/song')));
   const wide = useWide();
@@ -120,7 +109,6 @@ export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Giv
       <View style={[s.row, { gap: 10 }]}>
         <Create icon="capture" label="Capture" name="Capture from your gear" to="/capture" disabled={task.busy} />
         <Create icon="file" label="Import" name="Import a file" busy={task.busy} onPress={add} />
-        <Create icon="demo" label="Demos" name={any ? 'Add a demo song' : 'Try a demo song'} to="/demos" disabled={task.busy} />
       </View>
       {task.error && (
         <Txt size={13} color={C.recText}>

@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { writeTestBeat } from './fixtures/writeBeat.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:8081';
 const SHOTS = process.env.SHOTS ?? path.resolve('.e2e');
@@ -133,15 +134,12 @@ async function choose(label, file) {
   await chooser.accept([file]);
 }
 
-/** The shortest way through first launch, ending on the mic screen with the built-in demo beat. */
+/** The shortest way through first launch, ending on the Song screen with an imported beat. */
 async function start() {
   await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
   await expectText('Capture a beat. Freestyle over it.', 'onboarding opens on first launch', 60000);
-  await tap('Try a demo beat');
-  await expectText('Ready-made beats');
-  await tap('Built in', { optional: true });
-  await tap('Add Night bus');
-  await expectText('Nothing recorded over this beat yet', 'a demo beat opens on its Song page', 20000);
+  await choose('Import a file', writeTestBeat(FILES));
+  await expectText('Nothing recorded over this beat yet', 'an imported beat opens on its Song page', 20000);
   await tap('Connect a microphone', { optional: true });
 }
 
@@ -225,13 +223,11 @@ async function imports() {
   await expectText('Night bus', 'Home opens', 20000);
   log((await page.evaluate(() => new AudioContext().sampleRate)) === 16000, 'the live audio clock is running at 16 kHz');
 
-  const demo = path.join(FILES, 'Sky at forty four.m4a');
-  fs.copyFileSync(path.resolve('public/demo/a-little-more-sky.m4a'), demo);
-  await choose('Import a file', demo);
+  await choose('Import a file', path.resolve('test/fixtures/Tone.m4a'));
   await expectText('Nothing recorded over this beat yet', 'a 44.1 kHz M4A is imported', 30000);
-  const sky = await beatNamed('Sky at forty four');
-  log(sky?.sampleRate === 44100, 'and kept at 44.1 kHz, not the live clock\'s rate', `${sky?.sampleRate} Hz`);
-  log(Math.abs((sky?.durationSec ?? 0) - 45) < 1.5, 'at its full length', `${sky?.durationSec?.toFixed(1)} s`);
+  const m4a = await beatNamed('Tone');
+  log(m4a?.sampleRate === 44100, "and kept at 44.1 kHz, not the live clock's rate", `${m4a?.sampleRate} Hz`);
+  log(Math.abs((m4a?.durationSec ?? 0) - 4) < 0.1, 'at its full length', `${m4a?.durationSec?.toFixed(1)} s`);
 
   const mp3 = made('Tone at forty eight.mp3', ['-f', 'lavfi', '-i', 'sine=frequency=220:duration=8:sample_rate=48000', '-ac', '2']);
   if (!mp3) console.log('skip the 48 kHz MP3: ffmpeg is not installed');

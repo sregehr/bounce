@@ -18,7 +18,7 @@ import { ClapCheck, InputPanel, type ClapOutcome } from '@/ui/parts';
 import { C } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 
-// The first launch is one screen: what Bounce is, and the three ways to bring in a beat. Everything it used to ask first
+// The first launch is one screen: what Bounce is, and the two ways to bring in a beat. Everything it used to ask first
 // (a name, an account, the microphone, the timing) is asked where it is needed. The two setup steps remain, as a sheet.
 type StepId = 'welcome' | 'sound' | 'timing';
 
@@ -98,7 +98,7 @@ function Onboarding() {
     route.set(outcome.ms !== null ? ms : null);
     setTiming({ ms, measured: outcome.ms !== null, heard: outcome.matched, of: outcome.clicks, by: outcome.by });
   };
-  const finish = (work?: () => Promise<Project | null>, to: '/song' | '/capture' | '/demos' | '/' = '/song') =>
+  const finish = (work?: () => Promise<Project | null>, to: '/song' | '/capture' | '/' = '/song') =>
     start.run(async () => {
       if (work && !(await work())) return;
       setProfile({ onboarded: true });
@@ -142,8 +142,7 @@ function Onboarding() {
             </Txt>
           )}
           <View style={{ gap: 12 }}>
-            <Choice primary title="Try a demo beat" body="No gear needed: pick a ready-made beat and start a song." disabled={start.busy} onPress={() => finish(undefined, '/demos')} />
-            <Choice title="Capture from your gear" body="Plug in your MPC, sampler or audio interface by USB and press play." disabled={start.busy} onPress={() => finish(undefined, '/capture')} />
+            <Choice primary title="Capture from your gear" body="Plug in your MPC, sampler or audio interface by USB and press play." disabled={start.busy} onPress={() => finish(undefined, '/capture')} />
             <Choice title="Import a file" body="A WAV, MP3 or M4A of a beat you already have." disabled={start.busy} onPress={() => finish(importBeat)} />
           </View>
           <Foot>

@@ -16,7 +16,7 @@ import { Narrow } from './wide';
  * were doing, finish the task, and the sheet goes away to show the screen underneath again.
  * The setup walk-through joins them when it is opened from the mic screen (`/onboarding?setup=1`).
  */
-export const SHEETS = ['/player', '/cover', '/export', '/snippet', '/demos'];
+export const SHEETS = ['/player', '/cover', '/export', '/snippet'];
 
 type Sheet = {
   /** Closes the sheet: back to the screen underneath. */

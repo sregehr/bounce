@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
+import { writeTestBeat } from './fixtures/writeBeat.mjs';
 
 const BASE = process.env.BASE ?? 'http://localhost:8081';
 const SHOTS = process.env.SHOTS ?? path.resolve('.e2e');
@@ -315,6 +316,10 @@ async function tapTrack(label, fraction) {
   await sleep(250);
 }
 
+async function checkBeatChoices() {
+  log((await showing('Capture from your gear')) && (await showing('Import a file')) && !/demo/i.test(await text()), 'Capture and Import are available without demos');
+}
+
 async function onboarding() {
   await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
   await expectText('Capture a beat. Freestyle over it.', 'onboarding opens on first launch', 60000);
@@ -322,21 +327,12 @@ async function onboarding() {
   await expectText('Pick a beat to start', 'the welcome leads straight to adding a beat');
   log(!/What do you go by|Keep it yours|Sound check/.test(await text()) && !(await showing('Get started')), 'with no name, account or sound check in the way');
   await shot('01-welcome');
-  await tap('Try a demo beat');
-  await expectText('Ready-made beats', 'the demo songs are listed');
-  await shot('05b-demo-songs');
-  // A demo can be heard before it is added.
-  const has = (label) => page.evaluate((label) => [...document.querySelectorAll('[role=button]')].some((n) => n.getBoundingClientRect().width > 0 && n.getAttribute('aria-label') === label), label);
-  await tap('Preview Small Steps, Big City');
-  let previewing = false;
-  for (let i = 0; i < 40 && !previewing; i++) (previewing = await has('Pause Small Steps, Big City')) || (await sleep(500));
-  log(previewing, 'a demo plays as a preview before it is added');
-  await tap('Add Small Steps, Big City');
-  // A new beat opens on its Song page; recording a take from there leads to the mic, where the microphone is asked for.
-  await expectText('Nothing recorded over this beat yet', 'a demo song opens on its Song page', 30000);
+  await checkBeatChoices();
+  await choose('Import a file', writeTestBeat(SHOTS, 'First take'));
+  await expectText('Nothing recorded over this beat yet', 'an imported beat opens on its Song page', 30000);
   await tap('Record a take');
   await expectText('On the mic', 'and Record a take leads to the mic screen', 10000);
-  await expectText('Small Steps, Big City');
+  await expectText('First take');
   await shot('02-mic-first');
   await tap('Connect a microphone', { optional: true });
   await expectText('Tap to record', 'the microphone connects on the mic screen', 10000);
@@ -398,16 +394,13 @@ async function onboarding() {
   log((await showing('Record a take')) && !(await showing('Master the beat')), 'and leads with recording a take');
   await tap('Play the beat');
   let beatPlaying = false;
-  for (let i = 0; i < 20 && !beatPlaying; i++) (beatPlaying = await has('Pause the beat')) || (await sleep(500));
+  for (let i = 0; i < 20 && !beatPlaying; i++) (beatPlaying = await showing('Pause the beat')) || (await sleep(500));
   log(beatPlaying, 'the beat plays from the Song tab before any take');
   await tap('Pause the beat', { optional: true });
-  await expectText('94 BPM', 'and keeps the tempo it was written at');
-  await page.goto(BASE + '/demos', { waitUntil: 'networkidle2', timeout: 120000 });
-  await expectText('Ready-made beats', 'the demo songs open again');
-  // The wide layout shows one group of demos at a time; the built-in beat is behind its own chip.
-  await tap('Built in', { optional: true });
-  await tap('Add Night bus');
-  await expectText('Nothing recorded over this beat yet', 'a demo beat opens on its Song page', 20000);
+  await tap('Home');
+  await expectText('Your beats', 'Home shows the imported beat');
+  await choose('Import a file', writeTestBeat(SHOTS));
+  await expectText('Nothing recorded over this beat yet', 'a second file opens on its Song page', 20000);
   await expectText('92 BPM', 'tempo detected');
   await expectText('F minor', 'key detected');
   await shot('06-beat');
@@ -1051,7 +1044,7 @@ async function finish() {
   log(await page.waitForFunction(() => location.pathname !== '/player', { timeout: 5000 }).then(() => true, () => false), 'and the player itself is gone');
   // Playing a finished song does not open the beat it came from: that beat is done, so Song and Mix go to one still in progress.
   await tap('Song');
-  await expectText('Small Steps, Big City', 'with a song finished, Song opens a beat still in progress', 10000);
+  await expectText('First take', 'with a song finished, Song opens a beat still in progress', 10000);
   log(!/3 takes/.test(await text()), 'and not the beat the finished song came from');
   await tap('Mix');
   await expectText('Beat only', 'Mix opens the same beat', 10000);
@@ -1087,16 +1080,11 @@ async function library() {
   await expectText('In the Vault · new takes', 'where it says there are takes newer than its finished song');
   log((await showing('Record over Night bus')) && (await showing('Open song Night bus')), 'with a button for the mic and one for the song');
   await shot('23-home');
-  // With a beat to carry on with, adding another is one button that opens the three ways in.
-  log((await showing('New beat')) && !(await showing('Add a demo song')), 'home offers a new beat with the ones in progress');
+  log((await showing('New beat')) && !(await showing('Import a file')), 'Home folds the choices while a beat is in progress');
   await tap('New beat');
-  await tap('Add a demo song');
-  await expectText('Ready-made beats', 'and leads into the demo songs');
-  // The demo songs are a sheet over Home, with no tabs around it; closing it shows Home again.
-  log(await state(() => !!document.querySelector('[role=dialog]') && ![...document.querySelectorAll('[role=tab]')].some((n) => n.getBoundingClientRect().width > 0)), 'as a sheet, with the tab bar out of the way');
+  await checkBeatChoices();
   await tap('Close');
-  await sleep(500);
-  log(await state(() => !document.querySelector('[role=dialog]')), 'closing the sheet puts it away');
+  log(!(await showing('Import a file')), 'closing the choices puts them away');
   await expectText('Your beats');
   await tap('Open Night bus');
   await expectText('Mix take', 'a beat opens its song', 10000);
@@ -1382,8 +1370,9 @@ async function library() {
   await tap('Add a beat to freestyle');
   await sleep(400);
   log(new URL(page.url()).pathname === '/vocals' && /Nothing to record over yet/.test(await text()), 'tapping the mic again on its own screen stays there');
-  await tap('Try a demo song');
-  await expectText('Ready-made beats', 'its tiles lead on, here to the demo songs');
+  await checkBeatChoices();
+  await tap('Capture from your gear');
+  await expectText('Capture a beat', 'Capture opens from the empty mic screen');
 
   // Restore: the beats deleted above come back from the backup, with their audio, from the code alone.
   if (restoreCode) {
@@ -1506,13 +1495,12 @@ async function failures() {
   if (limits) setLimits({ file: 1 });
 
   // ----- A take that cannot be stored -----
-  await page.goto(BASE + '/demos', { waitUntil: 'networkidle2', timeout: 120000 });
-  await expectText('Ready-made beats', 'the demo songs open');
-  await tap('Built in', { optional: true });
-  await tap('Add Night bus');
+  await page.goto(BASE + '/', { waitUntil: 'networkidle2', timeout: 120000 });
+  await expectText('New beat', 'Home is ready for a new beat');
+  await choose('Import a file', writeTestBeat(SHOTS));
   await expectText('Nothing recorded over this beat yet', 'a fresh beat is added to record over', 20000);
   await sleep(600);
-  // A second copy of a demo gets a number after its name.
+  // A second import of a file gets a number after its name.
   const beatName = await page.evaluate((saved) => saved.projects.find((p) => p.id === saved.currentId)?.name ?? '', JSON.parse(await stored('library')));
   log(/^Night bus( \d+)?$/.test(beatName), 'and is the beat that is open', beatName);
   const mic = `Freestyle over ${beatName}`;

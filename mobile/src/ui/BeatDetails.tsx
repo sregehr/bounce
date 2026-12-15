@@ -24,7 +24,7 @@ export function BeatCard({ project, open, onToggle, note }: { project: Project; 
   return (
     <Card style={{ padding: 16, gap: 16 }}>
       <View style={[s.row, s.between]}>
-        <Eyebrow>{beat.source === 'capture' ? 'Beat captured' : beat.source === 'import' ? 'Beat imported' : 'Demo beat'}</Eyebrow>
+        <Eyebrow>{beat.source === 'capture' ? 'Beat captured' : beat.source === 'import' ? 'Beat imported' : 'Saved beat'}</Eyebrow>
         <NavLink size={13} w="semi" tone={open ? 'quiet' : 'accent'} style={{ minHeight: 24 }} onPress={onToggle}>
           {open ? 'Hide beat details' : 'Beat details ›'}
         </NavLink>

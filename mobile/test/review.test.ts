@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import fs from 'node:fs';
 
-import { decodeRate, sniffAudio, SNIFF_BYTES } from '../src/dsp/sniff';
+import { decodeRate, sniffAudio } from '../src/dsp/sniff';
 import { encodeWav } from '../src/dsp/wav';
 import { importRefusal, MAX_UNMEASURED_BYTES, TOO_BIG, TOO_LONG } from '../src/data/importLimit';
 import { budgetFor, MB, SizedCache } from '../src/data/sizedCache';
@@ -70,9 +70,10 @@ const m4aHead = bytes(be32(24), 'ftyp', 'M4A ', zeros(12), be32(1e6), 'mdat', ze
 const m4aTail = bytes(zeros(8), 'mvhd', be32(0), be32(0), be32(0), be32(1000), be32(900000), zeros(40), 'mdhd', be32(0), be32(0), be32(0), be32(48000), be32(43200000), zeros(16));
 const m4aSays = sniffAudio(m4aHead, 2e6, m4aTail);
 check('an M4A gives its rate and length from the index at its end', m4aSays.format === 'm4a' && m4aSays.sampleRate === 48000 && near(m4aSays.seconds, 900), JSON.stringify(m4aSays));
-const demo = new Uint8Array(fs.readFileSync('public/demo/a-little-more-sky.m4a'));
-const demoSays = sniffAudio(demo.subarray(0, SNIFF_BYTES), demo.length, demo.subarray(Math.max(0, demo.length - SNIFF_BYTES)));
-check('a real M4A reads the same way', demoSays.sampleRate === 44100 && near(demoSays.seconds, 45), JSON.stringify(demoSays));
+// Four seconds of a 220 Hz sine wave encoded as AAC.
+const tone = fs.readFileSync('test/fixtures/Tone.m4a');
+const toneSays = sniffAudio(tone, tone.length);
+check('a real M4A reads the same way', toneSays.sampleRate === 44100 && near(toneSays.seconds, 4), JSON.stringify(toneSays));
 
 const junk = sniffAudio(bytes('not audio at all', zeros(64)), 80);
 check('anything else says nothing rather than guessing', junk.format === null && junk.sampleRate === null && junk.seconds === null && junk.atLeastSeconds === null);

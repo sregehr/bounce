@@ -5,6 +5,7 @@ import type { Chain, MasterSettings, Polish, Space, VocalStyle } from '@/dsp/pre
 export type AudioInfo = { key: string; durationSec: number; sampleRate: number; channels: number };
 
 export type Beat = AudioInfo & {
+  /** Older projects and backups can still contain a saved demo. */
   source: 'capture' | 'import' | 'demo';
   sourceLabel: string;
   peakDb: number;

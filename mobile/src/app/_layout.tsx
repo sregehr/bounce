@@ -93,7 +93,7 @@ export default function Layout() {
                 <Stack.Screen name="record" options={{ animation: push, gestureEnabled: !live }} />
                 <Stack.Screen name="vocals" options={{ gestureEnabled: !live }} />
                 {/* Tasks you step out to and come back from are sheets over the screen that opened them. */}
-                {['cover', 'export', 'snippet', 'demos'].map((name) => (
+                {['cover', 'export', 'snippet'].map((name) => (
                   <Stack.Screen key={name} name={name} options={SHEET} />
                 ))}
                 {/* The welcome is a full screen the first time; opened again from the mic screen it is a sheet. */}

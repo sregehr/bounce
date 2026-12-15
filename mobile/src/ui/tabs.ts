@@ -19,7 +19,7 @@ const TABS: Record<string, Tab> = {
 };
 
 // Mastering works on a beat on its way to the Vault, and on a finished song opened from it.
-// The player, the cover, sharing, the snippet and the demo songs are sheets over whichever
+// The player, the cover, sharing and the snippet are sheets over whichever
 // screen opened them (see `SHEETS` in `nav.tsx`), with no navigation around them.
 const EITHER = ['/master'];
 

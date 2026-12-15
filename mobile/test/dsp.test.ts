@@ -1,6 +1,6 @@
 import { detectKey, detectTempo, measureVoice, strongestStretch, tonalBalance } from '../src/dsp/analysis';
 import { biquad, filter, finalise, integratedLufs, limit, peakOf, reduceNoise, toDb, trimRange, truePeakDb, wavePeaks, rmsDb } from '../src/dsp/core';
-import { DEMO, makeDemoBeat } from '../src/dsp/demoBeat';
+import { TEST_BEAT, makeTestBeat } from './fixtures/beat';
 import { duck } from '../src/dsp/effects';
 import { m4aTags } from '../src/dsp/tags';
 import { encodeWav, parseWav } from '../src/dsp/wav';
@@ -26,16 +26,16 @@ check('LUFS reference tone', near(l, -23, 0.2), `${l.toFixed(2)} LUFS (want −2
 check('true peak of a sine', near(truePeakDb([sine(997, 0.5, 1, sr)]), -6.02, 0.2), `${truePeakDb([sine(997, 0.5, 1, sr)]).toFixed(2)} dB (want −6.02)`);
 
 const t0 = Date.now();
-const [L, R] = makeDemoBeat();
-check('demo beat length', near(L.length / DEMO.sampleRate, (240 / DEMO.bpm) * DEMO.bars, 0.01), `${(L.length / DEMO.sampleRate).toFixed(2)} s, built in ${Date.now() - t0} ms`);
-check('demo beat peak', near(toDb(peakOf([L, R])), -3, 0.1), `${toDb(peakOf([L, R])).toFixed(2)} dB`);
+const [L, R] = makeTestBeat();
+check('test beat length', near(L.length / TEST_BEAT.sampleRate, (240 / TEST_BEAT.bpm) * TEST_BEAT.bars, 0.01), `${(L.length / TEST_BEAT.sampleRate).toFixed(2)} s, built in ${Date.now() - t0} ms`);
+check('test beat peak', near(toDb(peakOf([L, R])), -3, 0.1), `${toDb(peakOf([L, R])).toFixed(2)} dB`);
 
 const t1 = Date.now();
-const tempo = detectTempo([L, R], DEMO.sampleRate);
-check('tempo', !!tempo && near(tempo.bpm, DEMO.bpm, 0.15), `${tempo?.bpm.toFixed(2)} BPM in ${Date.now() - t1} ms (want ${DEMO.bpm}), confidence ${tempo?.confidence.toFixed(2)}`);
+const tempo = detectTempo([L, R], TEST_BEAT.sampleRate);
+check('tempo', !!tempo && near(tempo.bpm, TEST_BEAT.bpm, 0.15), `${tempo?.bpm.toFixed(2)} BPM in ${Date.now() - t1} ms (want ${TEST_BEAT.bpm}), confidence ${tempo?.confidence.toFixed(2)}`);
 const t2 = Date.now();
-const key = detectKey([L, R], DEMO.sampleRate);
-check('key', key?.name === DEMO.key, `${key?.name} in ${Date.now() - t2} ms (want ${DEMO.key}), confidence ${key?.confidence.toFixed(2)}`);
+const key = detectKey([L, R], TEST_BEAT.sampleRate);
+check('key', key?.name === TEST_BEAT.key, `${key?.name} in ${Date.now() - t2} ms (want ${TEST_BEAT.key}), confidence ${key?.confidence.toFixed(2)}`);
 
 // Tempo at a few other speeds, using a bare click-and-kick pattern.
 for (const bpm of [74, 86.5, 120, 140]) {
@@ -53,26 +53,26 @@ for (const bpm of [74, 86.5, 120, 140]) {
 
 // Limiter: nothing may exceed the ceiling, and quiet material is left alone.
 const hot = [L.map((v) => v * 4), R.map((v) => v * 4)];
-const red = limit(hot, DEMO.sampleRate, -1, 80);
+const red = limit(hot, TEST_BEAT.sampleRate, -1, 80);
 check('limiter ceiling', toDb(peakOf(hot)) <= -1 + 0.01, `peak ${toDb(peakOf(hot)).toFixed(2)} dB, reduction ${red.toFixed(1)} dB`);
 const quiet = [L.map((v) => v * 0.2)];
 const before = peakOf(quiet);
-limit(quiet, DEMO.sampleRate, -1, 80);
+limit(quiet, TEST_BEAT.sampleRate, -1, 80);
 check('limiter leaves quiet audio', near(peakOf(quiet), before, 1e-6), 'unchanged');
 
 for (const target of [-14, -9]) {
   const mix = [L.slice(), R.slice()];
   const t = Date.now();
-  const out = finalise(mix, DEMO.sampleRate, target, -1, 80);
+  const out = finalise(mix, TEST_BEAT.sampleRate, target, -1, 80);
   check(`master to ${target} LUFS`, near(out.lufs, target, 0.6) && out.truePeakDb <= -0.95, `${out.lufs.toFixed(2)} LUFS, true peak ${out.truePeakDb.toFixed(2)} dB, gain ${out.gainDb.toFixed(1)} dB, reduction ${out.reductionDb.toFixed(1)} dB, ${Date.now() - t} ms`);
 }
 
 // Trim: half a second of silence either side of the beat.
-const pad = Math.round(DEMO.sampleRate * 0.5);
+const pad = Math.round(TEST_BEAT.sampleRate * 0.5);
 const padded = new Float32Array(L.length + pad * 2);
 padded.set(L, pad);
-const range = trimRange([padded], DEMO.sampleRate);
-check('trim silence', near(range.start / DEMO.sampleRate, 0.48, 0.02) && range.end <= padded.length, `start ${(range.start / DEMO.sampleRate).toFixed(3)} s, end ${(range.end / DEMO.sampleRate).toFixed(2)} s of ${(padded.length / DEMO.sampleRate).toFixed(2)} s`);
+const range = trimRange([padded], TEST_BEAT.sampleRate);
+check('trim silence', near(range.start / TEST_BEAT.sampleRate, 0.48, 0.02) && range.end <= padded.length, `start ${(range.start / TEST_BEAT.sampleRate).toFixed(3)} s, end ${(range.end / TEST_BEAT.sampleRate).toFixed(2)} s of ${(padded.length / TEST_BEAT.sampleRate).toFixed(2)} s`);
 check('trim all silence', trimRange([new Float32Array(1000)], 44100).end === 0, 'empty');
 
 // A fake vocal: bursts of tone over steady hiss.
@@ -90,7 +90,7 @@ check('noise reduction', gapAfter < gapBefore - 6 && near(bodyAfter, rmsDb([voic
 const stats = measureVoice([voice], sr);
 check('voice stats', near(stats.bodyDb, -13.5, 1.5) && near(stats.activity, 0.5, 0.1), `body ${stats.bodyDb.toFixed(1)} dB, activity ${stats.activity.toFixed(2)}, sibilance ${stats.sibilanceDb.toFixed(1)} dB`);
 
-const bal = tonalBalance([L, R], DEMO.sampleRate);
+const bal = tonalBalance([L, R], TEST_BEAT.sampleRate);
 check('tonal balance', bal.low > bal.high, `low ${bal.low.toFixed(1)}, mid ${bal.mid.toFixed(1)}, high ${bal.high.toFixed(1)} dB`);
 
 const quietThenLoud = new Float32Array(sr * 30);
@@ -99,13 +99,13 @@ check('strongest stretch', near(strongestStretch([quietThenLoud], sr, 10, 1), 12
 
 const peaks = wavePeaks([L, R], 59);
 check('wave peaks', peaks.length === 59 && Math.max(...peaks) === 1, `${peaks.length} bins`);
-const wav = new DataView(encodeWav([L, R], DEMO.sampleRate, 24));
+const wav = new DataView(encodeWav([L, R], TEST_BEAT.sampleRate, 24));
 check('wav header', wav.getUint32(40, true) === L.length * 6 && wav.getUint16(34, true) === 24, `${wav.byteLength} bytes`);
 
-const back = parseWav(encodeWav([L, R], DEMO.sampleRate, 24));
+const back = parseWav(encodeWav([L, R], TEST_BEAT.sampleRate, 24));
 let worst = 0;
 if (back) for (let i = 0; i < L.length; i += 97) worst = Math.max(worst, Math.abs(back.channels[0][i] - L[i]), Math.abs(back.channels[1][i] - R[i]));
-check('wav round trip', !!back && back.sampleRate === DEMO.sampleRate && back.channels.length === 2 && back.channels[0].length === L.length && worst < 1e-6, `worst error ${worst.toExponential(1)}`);
+check('wav round trip', !!back && back.sampleRate === TEST_BEAT.sampleRate && back.channels.length === 2 && back.channels[0].length === L.length && worst < 1e-6, `worst error ${worst.toExponential(1)}`);
 // Tags follow the audio: the audio is where it was, the file's stated length covers the tags, and it still reads back.
 {
   const odd = [new Float32Array(3).fill(0.25)];

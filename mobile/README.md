@@ -50,10 +50,7 @@ free allowance, and an account with `pro` set has no limit. Nothing sets `pro` y
 where the in-app purchase plugs in.
 
 Use Chrome or Safari. Recording needs a microphone and, for capturing beats, an audio input
-such as an MPC over USB. The demo songs on the home screen need neither.
-
-The demo songs are the Get a Life soundtrack, copied into `public/demo` (51 MB) and listed in
-`src/data/demoSongs.ts`. Their provenance and usage terms are recorded in that project.
+such as an MPC over USB. You can also import a beat from an audio file.
 
 ### On a phone, in the browser
 

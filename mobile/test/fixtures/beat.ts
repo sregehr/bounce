@@ -1,15 +1,15 @@
-import { peakOf, type Stereo } from './core';
+import { peakOf, type Stereo } from '../../src/dsp/core';
 
-export const DEMO = { name: 'Night bus', bpm: 92, key: 'F minor', bars: 8, sampleRate: 44100 } as const;
+export const TEST_BEAT = { name: 'Night bus', bpm: 92, key: 'F minor', bars: 8, sampleRate: 44100 } as const;
 
 const midi = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
-/** A short boom-bap loop made from scratch, so the app can be tried without any gear. */
-export function makeDemoBeat(): Stereo {
-  const sr = DEMO.sampleRate;
-  const beat = 60 / DEMO.bpm;
+/** Deterministic audio for DSP tests and file imports in browser tests. */
+export function makeTestBeat(): Stereo {
+  const sr = TEST_BEAT.sampleRate;
+  const beat = 60 / TEST_BEAT.bpm;
   const bar = beat * 4;
-  const n = Math.round(bar * DEMO.bars * sr);
+  const n = Math.round(bar * TEST_BEAT.bars * sr);
   const L = new Float32Array(n), R = new Float32Array(n);
   let seed = 7;
   const noise = () => {
@@ -84,7 +84,7 @@ export function makeDemoBeat(): Stereo {
     { notes: [48, 52, 55, 58], root: 36 },
   ];
   const swing = beat * 0.06;
-  for (let b = 0; b < DEMO.bars; b++) {
+  for (let b = 0; b < TEST_BEAT.bars; b++) {
     const t0 = b * bar;
     const { notes, root } = chords[b];
     kick(t0);

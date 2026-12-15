@@ -77,7 +77,7 @@ export default function Home() {
             {done ? 'Bring a new beat' : 'Bring a beat'}
           </Txt>
           <Txt size={15} w="medium" lh={1.4} color={C.bg}>
-            Capture one from your gear, import a file, or pick a demo song, from the row below.
+            Capture a beat from your gear or import an audio file.
           </Txt>
         </View>
       );
@@ -123,17 +123,13 @@ export default function Home() {
       );
 
   const none = projects.length === 0;
-  const notes = (saveError || none) && (
-        // Beside the picture on a wide screen the notes sit under it, instead of taking half the column.
-        <Foot style={wide && none && { flexGrow: 0 }}>
-          {saveError && (
-            <Txt size={13} color={C.recText}>
-              Changes are not being saved: {saveError}
-            </Txt>
-          )}
-          {projects.length === 0 && done === 0 && <Muted size={13}>No gear to hand? The demo songs let you try everything with just a microphone.</Muted>}
-        </Foot>
-      );
+  const notes = saveError && (
+    <Foot style={wide && none && { flexGrow: 0 }}>
+      <Txt size={13} color={C.recText}>
+        Changes are not being saved: {saveError}
+      </Txt>
+    </Foot>
+  );
 
   // Wide: the way in on the left, the beats in progress on the right, with the way to add one above them.
   if (wide)

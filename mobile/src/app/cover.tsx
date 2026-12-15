@@ -11,9 +11,10 @@ import { blobUrl, blobs } from '@/data/db';
 import { newId, SCENES, type SceneId } from '@/data/model';
 import { artistNamed, recentArtists } from '@/data/artists';
 import { dropBlob, finishSong, patchProject, setProfile, setSongArtist, update, useLibrary, useProject } from '@/data/store';
-import { Btn, Card, Chip, Field, Foot, Muted, NavLink, Screen, TopBar, Txt, s } from '@/ui/kit';
+import { Btn, Chip, Field, Foot, Muted, NavLink, Screen, TopBar, Txt, s } from '@/ui/kit';
 import { useTask } from '@/ui/hooks';
 import { asSheet, useSheet } from '@/ui/nav';
+import { WAVES } from '@/ui/Logo';
 import { C } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 
@@ -32,7 +33,6 @@ function Cover() {
   const [title, setTitle] = useState(project?.name ?? '');
   const lastPhoto = useLibrary((l) => l.coverPhotoKey);
   const ownName = useLibrary((l) => l.profile.artist);
-  const others = useLibrary((l) => l.projects);
   const library = useLibrary((l) => l);
   // The producer is the person holding the phone, so the credit carries over to the next song.
   const producer = useLibrary((l) => l.profile.producer);
@@ -47,12 +47,10 @@ function Cover() {
   // changed. Then the photo's own first scene is shown, so the picture is never empty above its scenes.
   const lostAi = scene === 'ai' && !ai && !!made && !project?.cover.imageKey;
   // The dialog only opens from its button: once a scene is made it closes, so the picture can be seen.
-  useEffect(() => {
-    if (lostAi) {
-      setScene('photo');
-      setAiOpen(false);
-    }
-  }, [lostAi]);
+  if (lostAi) {
+    setScene('photo');
+    setAiOpen(false);
+  }
   const [hasCutout, setHasCutout] = useState(true);
   const [stage, setStage] = useState('');
   const urls = useRef<string[]>([]);
@@ -92,7 +90,8 @@ function Cover() {
     if (project?.cover.photoKey) void loadStored(project.cover.photoKey, project.cover.cutoutKey);
     // A cover that is an AI scene is shown again as it was saved.
     if (project?.cover.scene === 'ai' && project.cover.imageKey) void blobs.get(project.cover.imageKey).then((blob) => blob && showAi(blob));
-    return () => urls.current.forEach((u) => URL.revokeObjectURL?.(u));
+    const owned = urls.current;
+    return () => owned.forEach((u) => URL.revokeObjectURL?.(u));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -168,7 +167,7 @@ function Cover() {
     if (known) setSongArtist(project.id, known);
     else patchProject(project.id, { artist: called, artistId: undefined }, false);
   };
-  const top = <TopBar back left={finishing ? 'Finish song' : 'Cover art'} />;
+  const top = <TopBar back left={finishing ? 'Save release' : 'Cover art'} />;
 
   const fields = (
     <>
@@ -209,13 +208,14 @@ function Cover() {
   const pill = { minHeight: 40, paddingHorizontal: 14, borderRadius: 20, justifyContent: 'center', backgroundColor: 'rgba(18,18,18,0.8)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)' } as const;
 
   const preview = (
-      <View style={[{ height: 320, borderRadius: 24, overflow: 'hidden', backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }, wide && { flex: 1, height: undefined, minHeight: 320 }]}>
+      <View style={[{ minHeight: 320, borderRadius: 18, overflow: 'hidden', backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center' }, wide && { flex: 1, height: undefined, minHeight: 320 }]}>
+        {!shown && <Image source={WAVES} aria-hidden resizeMode="stretch" style={{ position: 'absolute', width: '100%', height: '100%', top: 0, left: 0, opacity: 0.22 }} />}
         {shown ? (
           <>
             <Image source={{ uri: shown.url }} accessibilityLabel={`Cover preview: ${LABEL[scene]}`} style={wide ? { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' } : { width: '100%', height: 320 }} resizeMode="cover" />
             {/* The photo is added or changed from the picture itself. The phone's picker offers the camera too. */}
             {!working && (
-              <View style={{ position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 8 }}>
+              <View style={{ position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 }}>
                 {hasAi && (
                   <Pressable accessibilityRole="button" accessibilityLabel="Create with AI" onPress={() => setAiOpen(true)} style={({ pressed }) => [pill, { borderColor: C.accent, flexDirection: 'row', alignItems: 'center', gap: 6, opacity: pressed ? 0.7 : 1 }]}>
                     <Sparkle size={15} />
@@ -237,7 +237,7 @@ function Cover() {
             <Txt size={22} w="display" center>
               {working ? `${stage || 'Working'}…` : `Add a photo of ${who}`}
             </Txt>
-            <Muted center>{working ? 'This takes a few seconds the first time.' : 'Pick one you have, or take one now while they are with you. Head and shoulders in plain light works best. They get placed in a studio, on a stage and on a rooftop.'}</Muted>
+            <Muted center>{working ? 'This takes a few seconds the first time.' : 'Start with a well-lit portrait. Try it in a studio, on stage or on a rooftop.'}</Muted>
             {!working && (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 4 }}>
                 <Btn label="Choose a photo" onPress={() => pick()} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', paddingHorizontal: 22 }} />
@@ -307,15 +307,15 @@ function Cover() {
     </Modal>
   );
 
-  const save = <Btn label={finishing ? 'Save to the Vault' : 'Set as cover and backdrop'} disabled={!shown && !finishing} busy={working && (!!shown || finishing)} onPress={apply} style={{ flex: 0, minHeight: 56 }} />;
+  const save = <Btn label={finishing ? 'Save to Releases' : 'Set as cover and backdrop'} disabled={!shown && !finishing} busy={working && (!!shown || finishing)} onPress={apply} style={{ flex: 0, minHeight: 56 }} />;
 
   const foot = (
       <Foot gap={8}>
         <Muted size={13} lh={1.4}>
           {`The cover goes out with the song when you share it, so pick one ${who} is happy with.`}
         </Muted>
-        <Btn label={finishing ? 'Save to the Vault' : 'Set as cover and backdrop'} disabled={!shown && !finishing} busy={working && (!!shown || finishing)} onPress={apply} />
-        {finishing && !shown && !working && <Muted size={13} center>No photo? It is saved with a plain cover you can change later.</Muted>}
+        <Btn label={finishing ? 'Save to Releases' : 'Set as cover and backdrop'} disabled={!shown && !finishing} busy={working && (!!shown || finishing)} onPress={apply} />
+        {finishing && !shown && !working && <Muted size={13} center>No photo? It is saved with a wave cover you can change later.</Muted>}
       </Foot>
   );
 

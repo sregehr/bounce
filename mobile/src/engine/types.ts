@@ -1,3 +1,4 @@
+import type { GearChannel } from './gear';
 import type { LatencyResult, TapResult } from '@/dsp/latency';
 
 export type InputDevice = { deviceId: string; label: string };
@@ -14,8 +15,12 @@ export type InputState = {
   channels: number;
   /** Zero-based stereo pair being captured: 0 is channels 1–2. */
   pair: number;
+  pairLocked?: boolean;
+  gearChannel?: GearChannel;
   levelL: number;
   levelR: number;
+  /** Recent unsmoothed input peaks for the scrolling microphone display. */
+  micPeaks?: number[];
   /** True while the input is connected but sending nothing: muted on the device, or taken by a call. */
   muted?: boolean;
 };

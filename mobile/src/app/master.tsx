@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Redirect } from 'expo-router';
 
-import { activeTake, patchProject, useProject } from '@/data/store';
+import { patchProject, useProject } from '@/data/store';
 import { useSong } from '@/data/song';
 import { MASTER_STYLES, type MasterSettings } from '@/dsp/presets';
 import { Btn, Card, Chip, Eyebrow, Foot, Screen, Segmented, Slider, SliderRow, TopBar, Txt, s } from '@/ui/kit';
@@ -16,7 +16,6 @@ const fine = { labelWidth: 92, valueWidth: 50, minHeight: 44 };
 
 export default function Master() {
   const project = useProject();
-  const take = activeTake(project);
   const song = useSong(project, { compare: true });
   // Values being dragged; the master is redone when the slider is let go.
   const [draft, setDraft] = useState<Partial<MasterSettings>>({});
@@ -82,12 +81,12 @@ export default function Master() {
 
   // The wide layout has room to make the numbers the thing you read from across the desk.
   const readout = (
-        <View style={[s.row, s.between, { alignItems: 'flex-end' }]}>
+        <View style={[s.row, s.between, { alignItems: 'flex-end', flexWrap: 'wrap', padding: 14, backgroundColor: C.surface, borderRadius: 14 }]}>
           <View style={{ gap: 2 }}>
             <Txt size={wide ? 14 : 12} color={C.muted}>
               {song.busy ? 'Mastering…' : 'Loudness now'}
             </Txt>
-            <Txt size={wide ? 44 : 24} w="display" ls={0}>
+            <Txt size={wide ? 44 : 24} w="clock" color={C.accent} ls={0}>
               {mix ? lufs(mix.lufs) : '– LUFS'}
             </Txt>
           </View>
@@ -95,7 +94,7 @@ export default function Master() {
             <Txt size={wide ? 14 : 12} color={C.muted}>
               True peak
             </Txt>
-            <Txt size={wide ? 28 : 18} w="displayMedium">
+            <Txt size={wide ? 28 : 18} w="clock">
               {mix ? db(mix.truePeakDb, 1) : '– dB'}
             </Txt>
           </View>
@@ -103,7 +102,7 @@ export default function Master() {
   );
 
   // A song is finished by saving it to the Vault; its files are exported from there.
-  const next = project.saved ? <Btn label="Done" to="/player" back disabled={!mix} /> : <Btn label="Save to the Vault" to="/cover?finish=1" disabled={!mix} />;
+  const next = project.saved ? <Btn label="Done" to="/player" back disabled={!mix} /> : <Btn label="Save to Releases" to="/cover?finish=1" disabled={!mix} />;
 
   // Back returns to wherever mastering was opened from: the mix, the beat's details, or the player.
   const top = <TopBar back={{ to: project.saved ? '/player' : project.takeId ? '/playback' : '/song' }} left="Master" />;

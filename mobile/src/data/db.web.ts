@@ -27,7 +27,7 @@ function open(): Promise<IDBDatabase> {
       };
       request.onblocked = () => {
         opened = null;
-        reject(new Error('Storage is busy in another tab. Close other Bounce tabs and try again.'));
+        reject(new Error('Storage is busy in another tab. Close other WAVFWD tabs and try again.'));
       };
     });
   }

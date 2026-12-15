@@ -179,9 +179,9 @@ function studio(g: CanvasRenderingContext2D, W: number, H: number) {
   g.fillRect(0, 0, W, H);
   g.fillStyle = '#080706';
   g.fillRect(0, H * 0.82, W, H * 0.18);
-  g.shadowColor = '#ffb020';
+  g.shadowColor = '#dfff22';
   g.shadowBlur = 40;
-  g.fillStyle = '#ffb020';
+  g.fillStyle = '#dfff22';
   g.fillRect(0, H * 0.82 - 3, W, 5);
   g.shadowBlur = 0;
 }
@@ -346,7 +346,7 @@ async function placePerson(g: CanvasRenderingContext2D, cutout: Blob, look: Ligh
 
 /** The average colour of the middle of a picture, as "r, g, b": the light a person standing there would catch. */
 function ambient(source: CanvasImageSource): string {
-  const [c, g] = canvas(8, 8);
+  const [, g] = canvas(8, 8);
   g.drawImage(source, 0, 0, 8, 8);
   const d = g.getImageData(1, 1, 6, 6).data;
   let r = 0, gr = 0, b = 0;

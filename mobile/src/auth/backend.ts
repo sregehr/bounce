@@ -1,4 +1,4 @@
-// The connection to the Bounce server, shared by everything that needs to know who is signed
+// The connection to the WAVFWD server, shared by everything that needs to know who is signed
 // in. A build with no server address (the static site) has none, and the app runs without it.
 import { ConvexReactClient } from 'convex/react';
 

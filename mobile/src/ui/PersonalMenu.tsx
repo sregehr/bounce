@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Image, Pressable, View, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -46,7 +46,11 @@ function Menu({ name, image, onNavigate }: Props & { name: string; image: string
   const here = ITEMS.some((item) => item.to === path);
 
   // Going anywhere closes it.
-  useEffect(() => setOpen(false), [path]);
+  const [lastPath, remember] = useState(path);
+  if (lastPath !== path) {
+    remember(path);
+    setOpen(false);
+  }
 
   return (
     <>

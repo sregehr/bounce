@@ -24,7 +24,6 @@ const tagAt = (b: Uint8Array, at: number, tag: string) => {
 };
 const u16le = (b: Uint8Array, at: number) => b[at] | (b[at + 1] << 8);
 const u32le = (b: Uint8Array, at: number) => (b[at] | (b[at + 1] << 8) | (b[at + 2] << 16) | (b[at + 3] << 24)) >>> 0;
-const u16be = (b: Uint8Array, at: number) => (b[at] << 8) | b[at + 1];
 const u32be = (b: Uint8Array, at: number) => ((b[at] << 24) | (b[at + 1] << 16) | (b[at + 2] << 8) | b[at + 3]) >>> 0;
 const u64be = (b: Uint8Array, at: number) => u32be(b, at) * 4294967296 + u32be(b, at + 4);
 const u64le = (b: Uint8Array, at: number) => u32le(b, at + 4) * 4294967296 + u32le(b, at);

@@ -137,7 +137,7 @@ async function choose(label, file) {
 /** The shortest way through first launch, ending on the Song screen with an imported beat. */
 async function start() {
   await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
-  await expectText('Capture a beat. Freestyle over it.', 'onboarding opens on first launch', 60000);
+  await expectText('Your sound.', 'onboarding opens on first launch', 60000);
   await choose('Import a file', writeTestBeat(FILES));
   await expectText('Nothing recorded over this beat yet', 'an imported beat opens on its Song page', 20000);
   await tap('Connect a microphone', { optional: true });

@@ -1,13 +1,13 @@
 {
-  "name": "Bounce",
-  "short_name": "Bounce",
-  "description": "Capture a beat, freestyle over it, and hear it mastered in seconds.",
+  "name": "WAVFWD",
+  "short_name": "WAVFWD",
+  "description": "Capture your gear, record takes, compare masters and remix with Suno.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#121212",
-  "theme_color": "#121212",
+  "background_color": "#090a0a",
+  "theme_color": "#090a0a",
   "icons": [
     {
       "src": "/icon-192.png",

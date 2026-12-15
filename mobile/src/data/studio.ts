@@ -1,6 +1,7 @@
+import { replaceSection, type Section } from '@/dsp/replace';
 // Everything between the screens and the audio: loading and saving sound, making projects
 // from captured or imported beats, saving takes, and rendering the mix.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { detectKey, detectTempo } from '@/dsp/analysis';
 import { integratedLufs, peakOf, toDb, trimRange, wavePeaks, type Stereo } from '@/dsp/core';
@@ -66,12 +67,36 @@ export async function addBeat(audio: Pcm, info: { source: 'capture' | 'import'; 
       clipped: !!info.clipped || peak >= 0.999,
       trimmedSec: (left.length - length) / audio.sampleRate,
       leadSec: Math.min(0.02, range.start / audio.sampleRate),
-      wave: wavePeaks(channels, 120),
+      wave: wavePeaks(channels, 1200),
       bpm: tempo ? Math.round(tempo.bpm * 100) / 100 : null,
       musicalKey: key,
     },
     info.name,
   );
+}
+
+// A voice memo is a normal editable vocal take with a silent timing bed.
+// Publish both keys together so a failed write never leaves an empty session.
+export async function addVoice(audio: Pcm, label: string, name: string, clipped: boolean) {
+  const { channels, sampleRate } = audio;
+  const { start, end } = trimRange(channels, sampleRate);
+  if (end - start < sampleRate * .5) throw new TooShort('Sing for at least half a second and try again.');
+  const mono = channels[0].slice(start, end);
+  if (channels[1] && peakOf([channels[1]]) > peakOf([channels[0]])) mono.set(channels[1].subarray(start, end));
+  const silent = new Float32Array(mono.length);
+  const bed = 'beat-' + newId(), key = 'take-' + newId();
+  await savePcm(bed, [silent], sampleRate);
+  await savePcm(key, [mono], sampleRate);
+  const info = { sampleRate, durationSec: mono.length / sampleRate, channels: 1 };
+  return createProject({
+    ...info, key: bed, voiceOnly: true, source: 'capture', sourceLabel: label,
+    peakDb: -120, lufs: -120, leadSec: 0, trimmedSec: 0, clipped: false, wave: [],
+    bpm: null, musicalKey: detectKey([mono], sampleRate)?.name ?? null,
+  }, name, {
+    ...info, key, id: newId(), number: 1, createdAt: Date.now(), phaseSec: 0,
+    loop: { bars: 0, startBar: 0 }, wave: wavePeaks([mono], 1200),
+    peakDb: toDb(peakOf([mono])), clipped, origin: 'recorded', voice: null,
+  });
 }
 
 export const barSeconds = (bpm: number | null) => (bpm && bpm > 0 ? 240 / bpm : null);
@@ -113,14 +138,14 @@ function resample(x: Float32Array, from: number, to: number): Float32Array {
  * Lines a recording up with the beat and stores it as a take. `punchAtSec` keeps everything
  * before that point from the previous take.
  */
-export async function saveTake(projectId: string, recorded: RecordedTake, options: { latencyMs: number; origin: Take['origin']; punchAtSec?: number; layer?: Layer['role'] }): Promise<Take | null> {
+export async function saveTake(projectId: string, recorded: RecordedTake, options: { latencyMs: number; origin: Take['origin']; section?: Section; punchAtSec?: number; layer?: Layer['role'] }): Promise<Take | null> {
   const project = getProject(projectId);
   if (!project) return null;
   const rate = project.beat.sampleRate;
   let mono = resample(recorded.mono, recorded.sampleRate, rate);
   const late = Math.round((options.latencyMs / 1000) * rate);
   let phaseSec = recorded.phaseSec;
-  const loop = loopSeconds(project.beat, project.loop);
+  const loop = options.section ? null : loopSeconds(project.beat, project.loop);
   if (phaseSec > 0.001 && loop) {
     // Held from listening: it already starts mid-loop, so move its place in the loop back instead.
     const span = loop.end - loop.start;
@@ -139,7 +164,14 @@ export async function saveTake(projectId: string, recorded: RecordedTake, option
   }
   let origin = options.origin;
   const previous = activeTake(project);
-  if (options.punchAtSec && previous && previous.phaseSec < 0.001) {
+  if (options.section) {
+    if (!previous || previous.id !== options.section.lead || previous.loop.bars) throw new Error('The original take changed. Save this recording as a file.');
+    const before = (await loadPcm(previous.key)).channels[0];
+    const joined = replaceSection(before, mono, rate, options.section);
+    if (!joined) return null;
+    mono = joined;
+    origin = 'punched';
+  } else if (options.punchAtSec && previous && previous.phaseSec < 0.001) {
     const before = (await loadPcm(previous.key)).channels[0];
     const at = Math.round(options.punchAtSec * rate);
     const fade = Math.round(rate * 0.01);
@@ -162,8 +194,8 @@ export async function saveTake(projectId: string, recorded: RecordedTake, option
     sampleRate: rate,
     channels: 1,
     phaseSec,
-    loop: project.loop,
-    wave: wavePeaks([mono], 120),
+    loop: options.section ? { bars: 0, startBar: 0 } : project.loop,
+    wave: wavePeaks([mono], 1200),
     peakDb: toDb(peakOf([mono])),
     clipped: recorded.clipped,
     origin,
@@ -333,14 +365,14 @@ export function useMix(project: Project | null, options: MixOptions = {}, /** A 
   const [state, setState] = useState<MixState>({ mix: seed, busy: !!project && !seed, stage: '', error: null });
   const signature = project ? mixSignature(project, options) : '';
   const latest = useRef(signature);
-  latest.current = signature;
+  useLayoutEffect(() => { latest.current = signature; });
+  const [requested, setRequested] = useState(signature);
+  if (requested !== signature) {
+    setRequested(signature);
+    setState({ mix: project ? state.mix : null, busy: !!project, stage: '', error: null });
+  }
   useEffect(() => {
-    if (!project) {
-      setState({ mix: null, busy: false, stage: '', error: null });
-      return;
-    }
-    // A mix this started from is still the one for these settings, so nothing is shown as being worked on.
-    setState((s) => ({ ...s, busy: !(seed && s.mix === seed), error: null }));
+    if (!project) return;
     // A short pause lets a slider settle before the work starts.
     const timer = setTimeout(() => {
       getMix(project, options, (stage) => latest.current === signature && setState((s) => ({ ...s, stage }))).then(

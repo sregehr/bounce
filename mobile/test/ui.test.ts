@@ -1,6 +1,8 @@
 // The rules behind how controls feel and read aloud: when a haptic fires, and what is spoken.
 import { pastThreshold, reachedDetent } from '../src/ui/feel';
 import { actionDir, percentText, positionText, stepFraction, stepFrequency, stepValue, stretchText } from '../src/ui/spoken';
+import { GearSignal } from '../src/engine/gearSignal';
+import { gearChannels, gearFallback } from '../src/engine/gear';
 import { db } from '../src/ui/theme';
 
 let failed = 0;
@@ -18,6 +20,57 @@ function test(name: string, run: () => void) {
     console.log(`FAIL ${name}: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
+
+test('the system interface stays selected regardless of brand, with any interface available as a mic fallback', () => {
+  const mic = {deviceId: 'mic', label: 'Built-in Microphone'};
+  const line = {deviceId: 'line', label: 'Studio AD 8'};
+  const sampler = {deviceId: 'pads', label: 'MPC Sample'};
+  assert.equal(gearFallback(line.label, [sampler, line]), undefined);
+  assert.equal(gearFallback(mic.label, [mic, line, sampler]), line);
+  assert.equal(gearFallback(mic.label, [mic]), undefined);
+});
+
+test('gear routing preserves stereo and centers the selected mono input without mixing in the other side', () => {
+  const left = Float32Array.of(0, 1);
+  const right = Float32Array.of(0.5, 0);
+  const stereo = gearChannels(left, right, 'Stereo');
+  assert.equal(stereo.l, left);
+  assert.equal(stereo.r, right);
+  for (const mode of ['Left', 'Right'] as const) {
+    const routed = gearChannels(left, right, mode);
+    assert.equal(routed.l, mode === 'Right' ? right : left);
+    assert.equal(routed.r, routed.l);
+  }
+});
+
+test('gear art follows bass, mids and treble even when stereo channels are out of phase', () => {
+  const signal = new GearSignal();
+  for (const [band, frequency] of [55, 750, 8500].entries()) {
+    const tone = Float32Array.from({ length: 2048 }, (_, i) => 0.1 * Math.sin(2 * Math.PI * i * frequency / 48000));
+    const original = tone.slice();
+    signal.push(tone, tone.map((sample) => -sample), 0.1, 48000, band * 200);
+    assert.equal(signal.levels.indexOf(Math.max(...signal.levels)), band);
+    assert.equal(tone.every((sample, i) => sample === original[i]), true);
+  }
+});
+
+test('gear art ignores the unused channel and silence, and retriggers on a fresh hit', () => {
+  const tone = new Float32Array(2048).fill(0.25);
+  const quiet = new Float32Array(2048).fill(0.001);
+  const signal = new GearSignal();
+  const { l, r } = gearChannels(tone, quiet, 'Right');
+  signal.push(l, r, 0.001, 44100, 0);
+  assert.equal(Math.max(...signal.levels), 0);
+  assert.equal(signal.hits[0], 0);
+  signal.push(tone, tone, 0.25, 44100, 50);
+  signal.push(tone, tone, 0.25, 44100, 250);
+  assert.equal(signal.hits[0], 1);
+  assert.equal(signal.history.at(-1), 0.5);
+  for (let i = 0; i < 48; i++) signal.push(quiet, quiet, 0.001, 44100, 300 + i * 46);
+  assert.equal(Math.max(...signal.history), 0);
+  signal.push(tone, tone, 0.25, 44100, 2600);
+  assert.equal(signal.hits[0], 2);
+});
 
 test('a slider is felt when it arrives at its resting point', () => {
   assert.equal(reachedDetent(1.5, 0, [0]), true);

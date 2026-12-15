@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useId, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useFocusEffect, useIsFocused, usePreventRemove } from 'expo-router';
 
@@ -58,7 +58,7 @@ export function carryOn(id: string) {
 export function useOnScreen(enter: () => void | (() => void)) {
   // The latest closure is used without re-running on every render.
   const ref = useRef(enter);
-  ref.current = enter;
+  useLayoutEffect(() => { ref.current = enter; });
   useFocusEffect(useCallback(() => ref.current(), []));
 }
 
@@ -147,7 +147,7 @@ export function useRecordingGuard(active: boolean) {
  */
 export function useTwoFingerUndo(undo: () => unknown) {
   const latest = useRef(undo);
-  latest.current = undo;
+  useLayoutEffect(() => { latest.current = undo; });
   const focused = useIsFocused();
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined' || !focused) return;

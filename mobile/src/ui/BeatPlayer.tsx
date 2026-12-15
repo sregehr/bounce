@@ -29,7 +29,7 @@ export function BeatPlayer({ project, note }: { project: Project; note?: string 
 
   return (
     <View style={{ gap: 14 }}>
-      <SeekTrack peaks={beat.wave} height={64} progress={t.loaded ? progress : 0} rest={C.text} disabled={!t.loaded || t.duration <= 0} onSeek={(f) => seek(f * t.duration)} label="Position in beat" />
+      <SeekTrack peaks={beat.wave} height={76} progress={t.loaded ? progress : 0} rest={C.accent} played={C.text} disabled={!t.loaded || t.duration <= 0} onSeek={(f) => seek(f * t.duration)} label="Position in beat" />
       <View style={[s.row, { gap: 14 }]}>
         <RoundPlay size={48} icon={18} playing={t.playing} onPress={onPlay} disabled={task.busy} label={t.playing ? 'Pause the beat' : 'Play the beat'} />
         <View style={{ gap: 2, flex: 1 }}>

@@ -23,7 +23,7 @@ export const linksAvailable = !!client && !!site;
 export type Note = { atSec: number; name: string; text: string; at: number };
 
 const owner = () => ({ deviceId: getLibrary().settings.deviceId, secret: getLibrary().settings.deviceSecret });
-// The site built for bounce.stefanstudio.com passes /s/<code> through to the server (worker.js), so there a link carries
+// The site built for wavfwd.stefanstudio.com passes /s/<code> through to the server (worker.js), so there a link carries
 // the page's own address. Anywhere else, such as a dev server or the phone app, it is the server's address.
 const here = process.env.EXPO_PUBLIC_LINKS_HERE && typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : '';
 const linkFor = (token: string) => `${here || site}/s/${token}`;

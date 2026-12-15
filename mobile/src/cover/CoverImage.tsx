@@ -3,6 +3,7 @@ import { Image, View } from 'react-native';
 
 import { blobUrl, blobs } from '@/data/db';
 import type { Project } from '@/data/model';
+import { WAVES } from '@/ui/Logo';
 import { C } from '@/ui/theme';
 import { Txt } from '@/ui/kit';
 
@@ -10,29 +11,21 @@ const urls = new Map<string, string>();
 
 /** A URL for a stored image, made once and reused. */
 export function useStoredImage(key: string | null | undefined): string | null {
-  const [url, setUrl] = useState<string | null>(key ? (urls.get(key) ?? null) : null);
+  const [loaded, setLoaded] = useState<{key: string; url: string} | null>(null);
   useEffect(() => {
     let live = true;
-    if (!key) {
-      setUrl(null);
-      return;
-    }
-    const known = urls.get(key);
-    if (known) {
-      setUrl(known);
-      return;
-    }
+    if (!key || urls.has(key)) return;
     blobs.get(key).then((blob) => {
       if (!live || !blob) return;
       const made = blobUrl(blob);
       urls.set(key, made);
-      setUrl(made);
+      setLoaded({key, url: made});
     }, () => {});
     return () => {
       live = false;
     };
   }, [key]);
-  return url;
+  return key ? (loaded?.key === key ? loaded.url : urls.get(key) ?? null) : null;
 }
 
 /** A hue picked from the name, so songs without a photo still look different from each other. */
@@ -49,10 +42,10 @@ export function CoverImage({ project, size, radius = 12, fill }: { project: Proj
   if (url) return <Image source={{ uri: url }} accessibilityIgnoresInvertColors style={[box, { backgroundColor: C.surface }]} resizeMode="cover" />;
   const hue = tint(project.name);
   return (
-    <View style={[box, { backgroundColor: `hsl(${hue}, 45%, 22%)`, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
-      <View style={{ position: 'absolute', width: '140%', height: '70%', top: '-20%', left: '-20%', borderRadius: 999, backgroundColor: `hsl(${(hue + 40) % 360}, 60%, 34%)`, opacity: 0.7 }} />
-      <Txt size={fill ? 160 : Math.round((size ?? 40) * 0.5)} w="display" color={`hsl(${hue}, 70%, 82%)`} lh={1}>
-        {(project.name.trim()[0] ?? 'B').toUpperCase()}
+    <View style={[box, { backgroundColor: '#000', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }]}>
+      <Image source={WAVES} resizeMode="stretch" style={{ position: 'absolute', width: '145%', height: '145%', transform: [{ rotate: `${hue}deg` }] }} />
+      <Txt size={fill ? 120 : Math.round((size ?? 40) * 0.48)} w="heavy" color={C.text} lh={1.1} style={{ transform: [{ skewX: '-12deg' }] }}>
+        {(Array.from(project.name.trim())[0] ?? 'W').toUpperCase()}
       </Txt>
     </View>
   );

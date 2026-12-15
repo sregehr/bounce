@@ -8,7 +8,9 @@ import { parseWav } from '@/dsp/wav';
 
 import type { Captured, EngineState, InputDevice, PlayOptions, RecordedTake, ClapRun } from './types';
 
-const SILENCE = 0.003; // about −50 dBFS
+import { measureGear } from './gearSignal';
+import { SIGNAL_THRESHOLD as SILENCE, CLIP_THRESHOLD, gearChannels, gearFallback, isMicrophone, type GearChannel } from './gear';
+
 const PREROLL_BLOCKS = 4;
 const BLOCKS_PER_BAR = 4;
 const HOLD_SECONDS = 60;
@@ -43,7 +45,7 @@ function syncSession() {
  */
 export function setNowPlaying(info: { title: string; artist: string; artwork?: string | null } | null) {
   if (!session || typeof MediaMetadata === 'undefined') return;
-  session.metadata = info ? new MediaMetadata({ title: info.title, artist: info.artist, album: 'Bounce', artwork: info.artwork ? [{ src: info.artwork, sizes: '512x512' }] : [] }) : null;
+  session.metadata = info ? new MediaMetadata({ title: info.title, artist: info.artist, album: 'WAVFWD', artwork: info.artwork ? [{ src: info.artwork, sizes: '512x512' }] : [] }) : null;
   const on = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
     try {
       session.setActionHandler(action, info ? handler : null);
@@ -200,7 +202,8 @@ function describe(e: unknown) {
 async function attachInput() {
   if (!ctx || !stream) return;
   await worklet;
-  node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCountMode: 'max', channelInterpretation: 'discrete' });
+  if (!stream) return;
+  node = new AudioWorkletNode(ctx, 'capture', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCountMode: 'max', channelInterpretation: 'discrete', processorOptions: { gear: !!state.input.gearChannel } });
   node.port.onmessage = (e) => onBlock(e.data);
   node.port.postMessage({ pair: state.input.pair });
   // The graph only runs when it reaches the destination; the gain keeps the input out of the speakers.
@@ -230,17 +233,11 @@ export async function inputAllowed(): Promise<boolean> {
 
 // Samplers and grooveboxes a beat is likely to come from, by the names they report.
 const SAMPLERS = /mpc|akai|maschine|native instruments|sp-?404|roland|verselab|elektron|digitakt|octatrack|syntakt|teenage|op-?1|op-?z|polyend|novation|circuit|ableton|deluge|synthstrom|korg|electribe|volca/i;
-// Audio interfaces carry a beat too, but a vocal microphone is just as likely to be plugged into one.
-const INTERFACES = /scarlett|focusrite|audient|motu|presonus|behringer|steinberg|universal audio|apollo|interface|usb audio|line in/i;
-const BEAT_GEAR = new RegExp(`${SAMPLERS.source}|${INTERFACES.source}`, 'i');
 const MUSIC_GEAR = new RegExp(`${SAMPLERS.source}|rane|serato|pioneer|traktor|blackhole|loopback|soundflower|aggregate`, 'i');
-const MICROPHONE = /microphone|\bmic\b|built-in|airpods|headset|headphones|webcam|facetime/i;
-
 /**
  * Opens an input and starts metering. With no id, the kind of input the caller wants is
- * looked for first. For capturing beats that is a sampler or audio interface: one known by
- * name, or else anything that is not a microphone when the system default is one. For vocals
- * it is a microphone, rather than studio gear that happens to be the system default.
+ * looked for first. Keep the system input for beats unless it looks like a microphone.
+ * For vocals, prefer a microphone when the system input looks like a sampler.
  */
 export function openInput(deviceId?: string | null, prefer: 'gear' | 'mic' = 'gear'): Promise<void> {
   if (opening) return opening;
@@ -257,37 +254,51 @@ async function doOpen(deviceId: string | null | undefined, prefer: 'gear' | 'mic
   }
   closeInput(true);
   sessionType('play-and-record');
-  set('input', { status: 'opening', error: null, levelL: 0, levelR: 0 });
+  set('input', { status: 'opening', error: null, micPeaks: undefined, levelL: 0, levelR: 0, pair: 0, pairLocked: false, gearChannel: prefer === 'gear' ? 'Stereo' : undefined });
   try {
     let s: MediaStream;
     try {
       s = await navigator.mediaDevices.getUserMedia(constraints(deviceId));
     } catch (e) {
       // A remembered device that is no longer plugged in: fall back to whatever is there.
-      if (deviceId && e instanceof DOMException && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) s = await navigator.mediaDevices.getUserMedia(constraints(null));
-      else throw e;
+      if (deviceId && e instanceof DOMException && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) {
+        deviceId = null;
+        s = await navigator.mediaDevices.getUserMedia(constraints(null));
+      } else throw e;
     }
+    if (state.input.status !== 'opening') {
+      s.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    stream = s;
     const inputs = await listInputs();
+    if (stream !== s) return;
     if (!deviceId) {
       const track0 = s.getAudioTracks()[0];
       const current = track0.getSettings().deviceId;
       const better =
         prefer === 'gear'
-          ? (inputs.find((d) => SAMPLERS.test(d.label) && !MICROPHONE.test(d.label)) ?? inputs.find((d) => BEAT_GEAR.test(d.label) && !MICROPHONE.test(d.label)) ?? (MICROPHONE.test(track0.label) ? inputs.find((d) => !MICROPHONE.test(d.label)) : undefined))
+          ? gearFallback(track0.label, inputs)
           : MUSIC_GEAR.test(track0.label)
-            ? inputs.find((d) => MICROPHONE.test(d.label) && !MUSIC_GEAR.test(d.label))
+            ? inputs.find((d) => isMicrophone(d.label) && !MUSIC_GEAR.test(d.label))
             : undefined;
       if (better && better.deviceId !== current) {
         s.getTracks().forEach((t) => t.stop());
         s = await navigator.mediaDevices.getUserMedia(constraints(better.deviceId));
       }
     }
+    if (state.input.status !== 'opening') {
+      s.getTracks().forEach((t) => t.stop());
+      return;
+    }
     stream = s;
     const track = s.getAudioTracks()[0];
     const settings = track.getSettings();
     track.onended = () => {
       // Keep whatever was being captured when the cable came out, and whatever a take had got to.
-      salvaged = stopCapture();
+      // Rolling history is temporary and must never become a saved take on disconnect.
+      if (rolling) cancelCapture();
+      else salvaged = stopCapture();
       loseTake('disconnected');
       closeInput(true);
       set('input', { status: 'idle', error: 'The input was disconnected.', levelL: 0, levelR: 0, muted: false });
@@ -310,13 +321,15 @@ async function doOpen(deviceId: string | null | undefined, prefer: 'gear' | 'mic
     const idle = !state.transport.playing && state.take.mode === 'idle';
     const c = await context(idle ? settings.sampleRate : undefined);
     if (!node) await attachInput();
+    const output = await outputLabel().catch(() => '');
+    if (stream !== s) return;
     set('input', {
       status: 'ready',
       error: null,
       inputs,
       deviceId: settings.deviceId ?? deviceId ?? null,
       label: cleanLabel(track.label) || 'Audio input',
-      output: await outputLabel().catch(() => ''),
+      output,
       sampleRate: c.sampleRate,
       channels: settings.channelCount ?? 0,
       pair: 0,
@@ -324,6 +337,7 @@ async function doOpen(deviceId: string | null | undefined, prefer: 'gear' | 'mic
     });
     if (track.muted) track.onmute?.(new Event('mute'));
   } catch (e) {
+    if (state.input.status !== 'opening') return;
     closeInput(true);
     set('input', { status: 'error', error: describe(e) });
   }
@@ -358,8 +372,17 @@ export function closeInput(quiet = false) {
 }
 
 export function setPair(pair: number) {
+  if (pair < 0) {
+    set('input', { pairLocked: false });
+    return;
+  }
   node?.port.postMessage({ pair });
-  set('input', { pair });
+  set('input', { pair, pairLocked: true, levelL: 0, levelR: 0 });
+}
+
+export function setGearChannel(gearChannel: GearChannel) {
+  if (state.capture.status !== 'idle') return;
+  set('input', { gearChannel, levelL: 0, levelR: 0 });
 }
 
 // ---------- Incoming audio ----------
@@ -385,11 +408,18 @@ function blockPeak(a: Float32Array) {
 
 function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; pair: number; frame: number; mono?: boolean }) {
   if (!ctx) return;
-  const { peaks, l, r, frame } = msg;
+  const { peaks, frame } = msg;
+  // Drop any queued block from the previous pair after a manual switch.
+  if (state.input.pairLocked && msg.pair !== state.input.pair) return;
+  const { l, r } = gearChannels(msg.l, msg.r, state.input.gearChannel);
   const lp = blockPeak(l);
   const rp = blockPeak(r);
   const loud = Math.max(lp, rp);
-  set('input', { channels: msg.mono ? 1 : peaks.length, pair: msg.pair, levelL: Math.max(lp, state.input.levelL * 0.8), levelR: Math.max(rp, state.input.levelR * 0.8) });
+  if (state.input.status === 'ready' && !state.input.muted && state.capture.status === 'idle') {
+    measureGear(l, r, loud, ctx.sampleRate);
+  }
+  const micPeaks = state.input.gearChannel || state.input.muted ? undefined : [...(state.input.micPeaks ?? []).slice(-127), loud];
+  set('input', { micPeaks, channels: msg.mono ? 1 : peaks.length, pair: msg.pair, levelL: Math.max(lp, state.input.levelL * 0.8), levelR: Math.max(rp, state.input.levelR * 0.8) });
 
   if (probe) {
     probe.blocks.push({ l, r, frame });
@@ -409,7 +439,7 @@ function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; p
       run.blocks.push({ l, r, frame });
       run.held += l.length;
       run.peak = Math.max(run.peak, loud);
-      if (loud >= 0.999) run.clipped = true;
+      if (loud >= CLIP_THRESHOLD) run.clipped = true;
       if (run.mode === 'listening') {
         // Keep only the last minute.
         const cap = HOLD_SECONDS * ctx.sampleRate;
@@ -423,10 +453,12 @@ function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; p
 
   const cap = state.capture;
   if (cap.status === 'idle') {
+    if (state.input.pairLocked) return;
     // Multichannel interfaces: follow whichever stereo pair carries the signal.
     let best = msg.pair, bestPeak = loud;
     for (let p = 0; p * 2 < peaks.length; p++) {
-      const v = Math.max(peaks[p * 2], peaks[p * 2 + 1] ?? 0);
+      const left = peaks[p * 2], right = peaks[p * 2 + 1] ?? left;
+      const v = state.input.gearChannel === 'Left' ? left : state.input.gearChannel === 'Right' ? right : Math.max(left, right);
       if (v > bestPeak * 4 && v > SILENCE) {
         best = p;
         bestPeak = v;
@@ -448,9 +480,12 @@ function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; p
   } else {
     chunks.push({ l, r, frame });
     frames += l.length;
+    if (rolling) {
+      while (chunks.length && frames - chunks[0].l.length >= ctx.sampleRate * HOLD_SECONDS) frames -= chunks.shift()!.l.length;
+    }
   }
   if (status === 'recording') {
-    const patch: Partial<EngineState['capture']> = { status, elapsed: frames / ctx.sampleRate, peak: Math.max(cap.peak, loud), clipped: cap.clipped || loud >= 0.999 };
+    const patch: Partial<EngineState['capture']> = { status, elapsed: frames / ctx.sampleRate, peak: Math.max(cap.peak, loud), clipped: cap.clipped || loud >= CLIP_THRESHOLD };
     barPeak = Math.max(barPeak, loud);
     if (++barBlocks >= BLOCKS_PER_BAR) {
       patch.wave = [...cap.wave.slice(-200), barPeak];
@@ -463,7 +498,35 @@ function onBlock(msg: { peaks: Float32Array; l: Float32Array; r: Float32Array; p
 
 // ---------- Capturing a beat ----------
 
+let rolling = false;
+
+export function startHistory() {
+  armCapture();
+  if (state.capture.status !== 'armed') return;
+  rolling = true;
+  startCaptureNow();
+}
+
+/** Snapshot only the requested tail. The live buffers stay owned by the input. */
+export function keepHistory(seconds: number): Captured | null {
+  if (!ctx || !rolling || frames === 0) return null;
+  const count = Math.min(frames, Math.round(ctx.sampleRate * Math.min(HOLD_SECONDS, seconds)));
+  if (!(count > 0)) return null;
+  const l = new Float32Array(count), r = new Float32Array(count);
+  let remaining = count;
+  for (let i = chunks.length - 1; i >= 0 && remaining; i--) {
+    const block = chunks[i];
+    const start = Math.max(0, block.l.length - remaining);
+    remaining -= block.l.length - start;
+    l.set(block.l.subarray(start), remaining);
+    r.set(block.r.subarray(start), remaining);
+  }
+  const peak = Math.max(blockPeak(l), blockPeak(r));
+  return { channels: [l,r], sampleRate: ctx.sampleRate, peak, clipped: peak >= .999, label: state.input.label };
+}
+
 function resetCapture() {
+  rolling = false;
   preroll = [];
   chunks = [];
   frames = 0;
@@ -516,7 +579,7 @@ export function cancelCapture() {
 
 // ---------- Playback ----------
 
-type Loaded = { a: AudioBuffer; b: AudioBuffer | null; loop: boolean; /** Gain on the main side, 1 or below. */ trim: number };
+type Loaded = { range?: [number,number]; a: AudioBuffer; b: AudioBuffer | null; loop: boolean; /** Gain on the main side, 1 or below. */ trim: number };
 let loaded: Loaded | null = null;
 let sources: AudioBufferSourceNode[] = [];
 let gains: { a: GainNode; b: GainNode } | null = null;
@@ -542,6 +605,10 @@ function clearSources() {
 function currentPosition() {
   if (!ctx || !loaded || !state.transport.playing) return state.transport.position;
   const t = Math.max(0, ctx.currentTime - startedAt) + startedFrom;
+  if (loaded.range) {
+    const [start,end] = loaded.range;
+    return start + Math.max(0, t - start) % (end - start);
+  }
   return loaded.loop ? t % loaded.a.duration : Math.min(t, loaded.a.duration);
 }
 
@@ -574,7 +641,11 @@ function begin(from: number) {
   const make = (buf: AudioBuffer, gain: GainNode) => {
     const s = ctx!.createBufferSource();
     s.buffer = buf;
-    s.loop = loaded!.loop;
+    s.loop = loaded!.loop || !!loaded!.range;
+    if (loaded!.range) {
+      s.loopStart = loaded!.range[0];
+      s.loopEnd = loaded!.range[1];
+    }
     s.connect(gain);
     s.start(when, Math.min(offset, buf.duration - 0.01));
     sources.push(s);
@@ -625,6 +696,17 @@ export async function resume() {
 export function toggle() {
   if (state.transport.playing) pause();
   else void resume();
+}
+
+/** Set the loop on both AudioBufferSources, independent of animation frames.
+ * It belongs only to this transport load and never changes the renderer. */
+export function practiceRange(id: string, range?: [number,number]) {
+  if (state.transport.id !== id || !loaded) return;
+  const position = currentPosition();
+  loaded.range = range;
+  const next = range?.[0] ?? position;
+  if (state.transport.playing) begin(next);
+  else set('transport', { position: next });
 }
 
 export function seek(seconds: number) {

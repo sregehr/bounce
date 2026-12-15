@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   Easing,
   Animated,
@@ -61,7 +61,7 @@ export function Txt({
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
 }) {
-  const display = w === 'display' || w === 'displayMedium';
+  const display = w === 'display' || w === 'displayMedium' || w === 'heavy' || w === 'clock';
   // The phone enlarges the text itself; in a browser it is done here (see `type.ts`).
   const drawn = size * useDrawScale();
   return (
@@ -74,7 +74,7 @@ export function Txt({
           fontFamily: F[w],
           fontSize: drawn,
           color,
-          letterSpacing: (ls ?? (w === 'display' ? -0.02 : 0)) * drawn,
+          letterSpacing: (ls ?? (display ? -0.035 : 0)) * drawn,
           lineHeight: Math.round(drawn * (lh ?? (display ? 1.15 : 1.35))),
           textAlign: center ? 'center' : right ? 'right' : undefined,
           textTransform: upper ? 'uppercase' : undefined,
@@ -130,9 +130,10 @@ export function Screen({
   // The path is this screen's own: while a sheet is open over it, the screen underneath is still
   // on show behind the sheet and must not lay itself out again for the sheet's path.
   const at = usePathname();
-  const held = useRef(at);
-  if (useIsFocused()) held.current = at;
-  const pathname = held.current;
+  const focused = useIsFocused();
+  const [held, hold] = useState(at);
+  if (focused && held !== at) hold(at);
+  const pathname = focused ? at : held;
   const tabbed = tabFor(pathname) !== null;
   // A sheet has no status bar above it, only its grabber.
   const sheet = useSheet();
@@ -213,7 +214,7 @@ export function TopBar({ left, right, back }: { left: ReactNode; right?: ReactNo
     <View style={[s.topbar, back ? { justifyContent: 'flex-start', gap: 2 } : null]}>
       {back ? <BackButton {...(back === true ? {} : back)} /> : null}
       {typeof left === 'string' ? (
-        <Txt size={26} w="display" style={{ flexShrink: 1, flexGrow: back ? 1 : 0 }}>
+        <Txt size={back ? 28 : 38} w="heavy" ls={-0.052} style={{ flexShrink: 1, flexGrow: back ? 1 : 0 }}>
           {left}
         </Txt>
       ) : (
@@ -254,7 +255,7 @@ export function go({ to, replace, back, home, onPress }: Nav) {
 }
 
 /**
- * A text link. Amber is for an action worth noticing; `quiet` is for stepping aside (skip, hide, not now)
+ * A text link. Lime is for an action worth noticing; `quiet` is for stepping aside (skip, hide, not now)
  * and `danger` for taking something away. Going somewhere is a `RowLink`, with a chevron.
  */
 export function NavLink({ children, center, size = 15, w = 'medium', style, tone = 'accent', ...nav }: Nav & { children: ReactNode; center?: boolean; size?: number; w?: Weight; style?: StyleProp<ViewStyle>; tone?: 'accent' | 'quiet' | 'danger' }) {
@@ -316,10 +317,10 @@ export function Btn({
       style={({ pressed, hovered }: Hover) => [
         s.btn,
         kind === 'primary' && { backgroundColor: hovered ? C.accentHover : C.accent },
-        kind === 'light' && { backgroundColor: C.text, borderRadius: 18, minHeight: 64 },
+        kind === 'light' && { backgroundColor: C.text, borderRadius: 8, minHeight: 56 },
         kind === 'outline' && { backgroundColor: 'transparent', borderWidth: 1, borderColor: hovered ? C.muted : C.borderStrong, minHeight: 52, paddingHorizontal: 6 },
         off && { opacity: 0.4 },
-        pressed && { opacity: 0.8 },
+        pressed && { opacity: 0.85, transform: [{ scale: 0.982 }] },
         style,
       ]}
     >
@@ -355,9 +356,9 @@ export function RoundPlay({ playing, onPress, size = 44, label, icon = 16, disab
 // ---------- Segmented + chips ----------
 
 export function Segmented<T extends string>({ options, value, onChange, variant }: { options: readonly T[]; value: T; onChange: (v: T) => void; variant?: 'inset' | 'compact' }) {
-  const inset = variant === 'inset';
+
   return (
-    <View style={[s.segmented, inset && { backgroundColor: C.bg, borderWidth: 0, borderRadius: 12 }]}>
+    <View style={s.segmented}>
       {options.map((o) => {
         const on = o === value;
         return (
@@ -366,9 +367,9 @@ export function Segmented<T extends string>({ options, value, onChange, variant 
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => (o !== value && tick(), onChange(o))}
-            style={[s.segment, { borderRadius: inset ? 9 : 10 }, on && { backgroundColor: C.text }]}
+            style={[s.segment, { borderBottomWidth: 2, borderBottomColor: on ? C.accent : 'transparent' }]}
           >
-            <Txt size={variant ? 14 : 15} w="semi" center color={on ? C.bg : C.muted}>
+            <Txt size={variant ? 14 : 15} w="semi" center color={on ? C.accent : C.muted}>
               {o}
             </Txt>
           </Pressable>
@@ -385,9 +386,9 @@ export function Chip({ label, on, onPress, square, style, hint }: { label: strin
       accessibilityLabel={hint}
       accessibilityState={{ selected: !!on }}
       onPress={onPress}
-      style={[s.chip, square && { borderRadius: 12, paddingHorizontal: 0, flex: 1 }, on && { backgroundColor: C.text, borderColor: C.text }, style]}
+      style={[s.chip, square && { borderRadius: 12, paddingHorizontal: 0, flex: 1 }, on && { backgroundColor: C.accent, borderColor: C.accent }, style]}
     >
-      <Txt size={square ? 13 : 14} w="semi" color={on ? C.bg : C.text}>
+      <Txt size={square ? 13 : 14} center w="semi" color={on ? C.bg : C.text}>
         {label}
       </Txt>
     </Pressable>
@@ -424,6 +425,7 @@ export function Bars({ bars, height, color = C.text, style }: { bars: Bar[]; hei
  */
 export function SeekTrack({
   peaks,
+  dense,
   height,
   progress,
   onSeek,
@@ -435,6 +437,7 @@ export function SeekTrack({
   style,
 }: {
   peaks: number[];
+  dense?: boolean;
   height: number;
   /** How far through the track playback is, 0–1. */
   progress: number;
@@ -461,7 +464,7 @@ export function SeekTrack({
   };
   const shown = Math.max(0, Math.min(1, drag ?? progress));
   const count = Math.max(8, Math.floor((width + 2) / 5));
-  const bars = width > 0 ? waveBars(peaks, count, height, (i) => ((i + 0.5) / count <= shown ? played : rest)) : [];
+  const bars = !dense && width > 0 ? waveBars(peaks, count, height, (i) => ((i + 0.5) / count <= shown ? played : rest)) : [];
 
   // Read out as a time when the length is known: "0:42 of 3:10".
   const spoken = duration && duration > 0 ? positionText(shown * duration, duration) : percentText(shown);
@@ -475,8 +478,8 @@ export function SeekTrack({
           'aria-valuetext': spoken,
           onKeyDown: (e: { key: string; preventDefault: () => void }) => {
             if (disabled) return;
-            if (e.key === 'ArrowRight') (e.preventDefault(), onSeek(stepFraction(progress, 1)));
-            if (e.key === 'ArrowLeft') (e.preventDefault(), onSeek(stepFraction(progress, -1)));
+            if (e.key === 'ArrowRight') { e.preventDefault(); onSeek(stepFraction(progress, 1)); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); onSeek(stepFraction(progress, -1)); }
           },
         }
       : {};
@@ -520,9 +523,11 @@ export function SeekTrack({
       }}
       style={[{ height, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' }, Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer', touchAction: 'pan-y', userSelect: 'none' } as ViewStyle) : null, style]}
     >
+      {dense && <Trace width={width} height={height} peaks={peaks} color={rest} />}
       {bars.map((b, i) => (
-        <View key={i} style={{ width: 3, height: Math.max(2, Math.min(height, b.h)), borderRadius: 2, backgroundColor: b.c, pointerEvents: 'none' }} />
+        <View key={i} style={{ width: 3, height: Math.max(3, Math.min(height, b.h)), borderRadius: 2, backgroundColor: b.c, pointerEvents: 'none' }} />
       ))}
+      {shown > 0 && <View pointerEvents="none" style={{ position: 'absolute', left: `${shown * 100}%`, top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: C.text }}><View style={{ backgroundColor: C.text, height: 7, width: 7, borderRadius: 4, marginLeft: -2.5 }} /></View>}
     </View>
   );
 }
@@ -550,8 +555,11 @@ export function Meter({ label, pct, height = 6, accent }: { label?: string; pct:
           {label}
         </Txt>
       ) : null}
-      <View style={{ flex: 1, height, borderRadius: 99, backgroundColor: C.line, overflow: 'hidden' }}>
-        <View style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height, borderRadius: 99, backgroundColor: accent ? C.accent : C.text }} />
+      <View style={{ flex: 1, height, borderRadius: 2, backgroundColor: C.line, overflow: 'hidden' }}>
+        <View style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height, backgroundColor: pct >= 99.8 ? C.rec : accent === false ? C.text : C.accent }} />
+        <View aria-hidden pointerEvents="none" style={{ position: 'absolute', inset: 0, flexDirection: 'row', justifyContent: 'space-evenly' }}>
+          {Array.from({ length: 19 }, (_, i) => <View key={i} style={{ width: 2, backgroundColor: C.bg }} />)}
+        </View>
       </View>
     </View>
   );
@@ -564,7 +572,7 @@ export function Meter({ label, pct, height = 6, accent }: { label?: string; pct:
  * has asked the system for less motion.
  */
 export function Pulse({ size = 10, color, on = true }: { size?: number; color: string; on?: boolean }) {
-  const glow = useRef(new Animated.Value(1)).current;
+  const [glow] = useState(() => new Animated.Value(1));
   const still = useReduceMotion();
   useEffect(() => {
     if (!on || still) return void glow.setValue(1);
@@ -624,14 +632,14 @@ export function Slider({
   const box = useRef({ left: 0, width: 1 });
   const lastTap = useRef(0);
   // A light tap as the thumb reaches the centre or the resting point: once on arriving, not on every move.
+  const latest = useRef(value);
   const stops = detents ?? (reset !== undefined ? [reset] : []);
   const move = (next: number) => {
     if (stops.length && reachedDetent(latest.current, next, stops)) tick();
     latest.current = next;
     onChange(next);
   };
-  const latest = useRef(value);
-  latest.current = value;
+  useLayoutEffect(() => { latest.current = value; });
   // The touch in progress: where it began, the value then, and whether it has turned out to be a drag or a scroll.
   const touch = useRef<{ x: number; y: number; mode: 'wait' | 'drag' | 'scroll'; from: number; lastX: number } | null>(null);
   // Where the slider is in the window while it is being dragged, which is also when its bubble shows.
@@ -670,8 +678,8 @@ export function Slider({
           'aria-valuetext': text,
           onKeyDown: (e: { key: string; shiftKey: boolean; preventDefault: () => void }) => {
             if (disabled) return;
-            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') (e.preventDefault(), nudge(1, e.shiftKey));
-            if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') (e.preventDefault(), nudge(-1, e.shiftKey));
+            if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); nudge(1, e.shiftKey); }
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); nudge(-1, e.shiftKey); }
           },
         }
       : {};
@@ -1021,7 +1029,7 @@ export function SkipIcon({ size = 26, color = C.text, back }: { size?: number; c
 /** The record/stop control: a ring with a red square (stop) or red disc (record). */
 export function StopButton({ size = 96, recording = true, live, onPress, halo, label, disabled }: { size?: number; recording?: boolean; /** Sound is being recorded right now: a ring spreads from the button. */ live?: boolean; onPress?: () => void; halo?: boolean; label: string; disabled?: boolean }) {
   const inner = Math.round(size * 0.35);
-  const disc = inner * 1.5;
+  const disc = size * 0.76;
   // The red disc shrinks into the stop square, and back, instead of swapping.
   const at = useGlide(recording);
   return (
@@ -1044,10 +1052,27 @@ export const s = StyleSheet.create({
   between: { justifyContent: 'space-between' },
   divided: { borderBottomWidth: 1, borderBottomColor: C.line },
   topbar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, gap: 12 },
-  card: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 20, padding: 20, gap: 14 },
-  btn: { alignItems: 'center', justifyContent: 'center', borderRadius: 16, minHeight: 56, paddingHorizontal: 16 },
-  segmented: { flexDirection: 'row', backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, padding: 4, gap: 4 },
+  card: { borderTopWidth: 1, borderTopColor: C.line, paddingVertical: 16, gap: 14 },
+  btn: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, minHeight: 54, paddingHorizontal: 16 },
+  segmented: { flexDirection: 'row', borderBottomWidth: 1, borderColor: C.line, gap: 8 },
   segment: { flex: 1, minHeight: 44, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: C.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  field: { minHeight: 48, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14, paddingHorizontal: 16, color: C.text, fontFamily: F.regular, fontSize: 16 },
+  chip: { minHeight: 44, paddingHorizontal: 14, borderRadius: 7, borderWidth: 1, borderColor: C.borderStrong, alignItems: 'center', justifyContent: 'center' },
+  field: { minHeight: 48, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 7, paddingHorizontal: 16, color: C.text, fontFamily: F.regular, fontSize: 16 },
+});
+
+// One cached path for the measured audio envelope, independent of the moving cursor.
+const Trace = memo(function Trace({ width, height, peaks, color }: { width: number; height: number; peaks: number[]; color: string }) {
+  if (!width) return null;
+  const count = Math.ceil(width);
+  const mid = height / 2;
+  let d = '';
+  for (let i = 0; i < count; i++) {
+    const start = Math.floor(i * peaks.length / count);
+    const end = Math.max(start + 1, Math.floor((i + 1) * peaks.length / count));
+    let peak = 0;
+    for (let j = start; j < end; j++) peak = Math.max(peak, peaks[j] ?? 0);
+    const half = Math.max(.5, Math.min(mid, Math.round(mid * peak)));
+    d += `M${i + .5} ${mid - half}v${half * 2}`;
+  }
+  return <View pointerEvents="none"><Svg width={width} height={height}><Path d={d} stroke={color} strokeWidth={1.1} /></Svg></View>;
 });

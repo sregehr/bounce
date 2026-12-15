@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bounce",
+    "name": "WAVFWD",
     "slug": "bounce",
     "version": "1.0.0",
     "orientation": "default",
@@ -10,16 +10,15 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.stefanstudio.bounce",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Bounce records your beats and vocals.",
+        "NSMicrophoneUsageDescription": "WAVFWD records your beats and vocals.",
         "UIFileSharingEnabled": true,
         "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#121212",
+        "backgroundColor": "#090a0a",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false

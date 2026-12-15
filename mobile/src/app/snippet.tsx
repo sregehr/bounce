@@ -109,7 +109,7 @@ function Snippet() {
 
   // The lyric lines that fall in this stretch, and when each shows. An instrumental has no voice to go by, so its lines are spread evenly.
   const lines = useMemo(() => lyricLines(project?.lyrics ?? ''), [project?.lyrics]);
-  const heard = takeKey ? (voice?.key === takeKey ? voice.stretches : null) : [];
+  const heard = useMemo(() => takeKey ? (voice?.key === takeKey ? voice.stretches : null) : [], [takeKey, voice]);
   const lineFirst = choice?.lineFirst ?? null;
   const lineShift = choice?.lineShift;
   const timed = useMemo(() => (mix && heard ? timeLines(lines, heard, mix.durationSec, start, length, { first: lineFirst, shift: lineShift }) : []), [mix, heard, lines, start, length, lineFirst, lineShift]);
@@ -172,7 +172,7 @@ function Snippet() {
       setNote(result === 'saved' ? `Saved ${fresh[0].name} to your downloads.` : result === 'shared' ? 'Shared.' : null);
     });
 
-  // Dark ink on the plain amber card; light ink over a photo, which is shaded the same way the video shades it.
+  // Dark ink on the plain lime card; light ink over a photo, which is shaded the same way the video shades it.
   const ink = coverUrl ? C.text : C.bg;
   const faint = coverUrl ? 'rgba(242,240,234,0.4)' : 'rgba(18,18,18,0.35)';
   const shade = (Platform.OS === 'web'
@@ -191,7 +191,7 @@ function Snippet() {
           </>
         )}
         <View style={{ gap: wide ? 6 : 4 }}>
-          <Txt size={wide ? (project.name.length > 14 ? 48 : 64) : project.name.length > 14 ? 36 : 48} w="display" ls={-0.03} lh={1} color={ink} numberOfLines={wide ? 3 : 2}>
+          <Txt size={wide ? (project.name.length > 14 ? 48 : 64) : project.name.length > 14 ? 36 : 48} w="heavy" ls={-0.045} lh={1.06} color={ink} numberOfLines={wide ? 3 : 2}>
             {project.name}
           </Txt>
           <Txt size={wide ? 17 : 15} w="semi" color={ink}>
@@ -368,10 +368,10 @@ function Snippet() {
             set({ made: true });
             // The sheet, and the player under it, are closed first: the Vault is not pushed on top of them.
             if (router.canDismiss()) router.dismissAll();
-            router.push('/vault');
+            router.push(project.saved ? '/vault' : '/song');
           }}
         >
-          Done, back to the Vault
+          {project.saved ? 'Done, back to Releases' : 'Done, back to session'}
         </NavLink>
   );
   const audioOnly = !videoSupported() && <Muted size={12} center>This browser cannot record video, so the snippet is audio only.</Muted>;

@@ -1,71 +1,36 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Circle, Rect } from 'react-native-svg';
+
 import { router, useLocalSearchParams } from 'expo-router';
 
+import { Cable, Mic, Import, ArrowRight, AudioLines, ChevronLeft } from 'lucide-react-native';
+import { Action } from '@/ui/Actions';
+import { backupAvailable } from '@/data/backup';
 import { importBeat } from '@/data/beats';
 import type { Project } from '@/data/model';
 import { setProfile, setSettings, useLibrary } from '@/data/store';
 import { measureLatency, openInput, reportedLatencyMs, setPair, useEngine } from '@/engine/engine';
-import { Btn, Card, Eyebrow, Foot, Muted, NavLink, Screen, TopBar, Txt, s } from '@/ui/kit';
-import { Logo } from '@/ui/Logo';
+import { Btn, Card, Eyebrow, Muted, NavLink, Screen, TopBar, Txt, s } from '@/ui/kit';
+import { ARTIST, Logo, Reveal } from '@/ui/Logo';
 import { estimateMs } from '@/data/timing';
 import { useTiming } from '@/ui/timing';
 import { useTask } from '@/ui/hooks';
 import { asSheet, useSheet } from '@/ui/nav';
 import { ClapCheck, InputPanel, type ClapOutcome } from '@/ui/parts';
+import { useTextScale } from '@/ui/type';
 import { C } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 
-// The first launch is one screen: what Bounce is, and the two ways to bring in a beat. Everything it used to ask first
+// The first launch is one screen: what WAVFWD is, and the two ways to bring in a beat. Everything it used to ask first
 // (a name, an account, the microphone, the timing) is asked where it is needed. The two setup steps remain, as a sheet.
 type StepId = 'welcome' | 'sound' | 'timing';
 
-function Choice({ title, body, onPress, primary, disabled }: { title: string; body: string; onPress: () => void; primary?: boolean; disabled?: boolean }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => ({ backgroundColor: primary ? C.accent : C.surface, borderWidth: primary ? 0 : 1, borderColor: C.border, borderRadius: 18, paddingVertical: 18, paddingHorizontal: 20, gap: 4, opacity: disabled ? 0.5 : pressed ? 0.9 : 1 })}
-    >
-      <Txt size={19} w="display" ls={0} color={primary ? C.bg : C.text}>
-        {title}
-      </Txt>
-      <Txt size={14} lh={1.4} color={primary ? C.bg : C.muted}>
-        {body}
-      </Txt>
-    </Pressable>
-  );
-}
-
-/** The brand panel down the left of the wide layout. The mark is drawn dark here, because the usual one has an amber ball that would vanish into the panel. */
-function Brand() {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={{ width: '45%', backgroundColor: C.accent, justifyContent: 'space-between', paddingLeft: insets.left + 56, paddingRight: 56, paddingTop: Math.max(56, insets.top + 16), paddingBottom: Math.max(56, insets.bottom + 16) }}>
-      <Svg width={72} height={72} viewBox="0 0 62 62" accessibilityLabel="Bounce logo">
-        <Rect x={0} y={0} width={27} height={27} rx={7} fill={C.bg} />
-        <Rect x={35} y={0} width={27} height={27} rx={7} fill={C.bg} />
-        <Rect x={0} y={35} width={27} height={27} rx={7} fill={C.bg} />
-        <Circle cx={48.5} cy={48.5} r={14.5} fill={C.text} />
-      </Svg>
-      <View style={{ gap: 20 }}>
-        <Txt size={120} w="display" ls={-0.04} lh={0.95} color={C.bg}>
-          Bounce
-        </Txt>
-        <Txt size={28} w="displayMedium" lh={1.25} color={C.bg}>
-          Capture a beat. Freestyle over it. Hear it mastered in seconds.
-        </Txt>
-      </View>
-    </View>
-  );
-}
-
 function Onboarding() {
   const wide = useWide();
+  const { width, height } = useWindowDimensions();
+  const scale = useTextScale();
+  const [source, setSource] = useState(useLocalSearchParams<{ source?: string }>().source === 'voice');
   const insets = useSafeAreaInsets();
   const settings = useLibrary((l) => l.settings);
   const input = useEngine((e) => e.input);
@@ -75,7 +40,13 @@ function Onboarding() {
   const [step, setStep] = useState<StepId>(setup ? 'sound' : 'welcome');
   const sheet = useSheet();
   const leave = () => (sheet ? sheet.close() : router.canGoBack() ? router.back() : router.replace('/'));
-  const [timing, setTiming] = useState<{ ms: number; measured: boolean; heard: number; of: number; /** Done by hand, and how: clapped or tapped. */ by?: 'claps' | 'taps' } | null>(null);
+  const [timing, setTiming] = useState<{
+    ms: number;
+    measured: boolean;
+    heard: number;
+    of: number;
+    /** Done by hand, and how: clapped or tapped. */ by?: 'claps' | 'taps';
+  } | null>(null);
   const [tapping, setTapping] = useState(false);
   const check = useTask();
   const start = useTask();
@@ -98,14 +69,125 @@ function Onboarding() {
     route.set(outcome.ms !== null ? ms : null);
     setTiming({ ms, measured: outcome.ms !== null, heard: outcome.matched, of: outcome.clicks, by: outcome.by });
   };
-  const finish = (work?: () => Promise<Project | null>, to: '/song' | '/capture' | '/' = '/song') =>
+  const finish = (work?: () => Promise<Project | null>, to: '/song' | '/capture' | '/capture?voice=1' | '/settings' | '/' = '/song') =>
     start.run(async () => {
       if (work && !(await work())) return;
       setProfile({ onboarded: true });
       router.replace(to);
     });
 
-  // Only the next useful action is amber: connecting, then continuing; a check that failed leads with the way that works.
+  if (step === 'welcome') {
+    const heroHeight = wide ? height : Math.max(238, Math.min(height * 0.416, width * 0.88));
+    const size = Math.min(76, wide ? width * 0.049 : width * 0.122, wide ? 76 : 66) / scale;
+    const artwork = (
+      <View aria-hidden style={{ overflow: 'hidden', height: heroHeight, width: wide ? '59%' : '100%', backgroundColor: 'black' }}>
+        <Image
+          source={ARTIST}
+          resizeMode="stretch"
+          style={{ position: 'absolute', width: (heroHeight * 1800) / 850, height: heroHeight, left: '50%', marginLeft: -heroHeight * 1.273 }}
+        />
+      </View>
+    );
+    const file = (
+      <Action
+        icon={Import}
+        variant="outline"
+        label={start.busy ? 'Opening…' : 'Import file'}
+        style={{ flexGrow: 1, flexBasis: 132 * scale }}
+        disabled={start.busy}
+        onPress={() => finish(importBeat)}
+      />
+    );
+    return (
+      <View style={{ flex: 1, flexDirection: wide ? 'row' : 'column', backgroundColor: '#050606' }}>
+        {wide && artwork}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, alignItems: 'center' }}>
+          {!wide && artwork}
+          <View
+            style={{
+              flexGrow: 1,
+              justifyContent: 'center',
+              width: '100%',
+              maxWidth: wide ? 540 : 530,
+              paddingTop: wide ? 38 : 16,
+              paddingBottom: insets.bottom + 22,
+              paddingHorizontal: wide ? 38 : 20,
+            }}
+          >
+            <Reveal key={String(source)}>
+              <View style={{ alignItems: 'center', gap: wide ? 22 : 14 }}>
+                <Logo width={wide ? 162 : 128} />
+                <View>
+                  <Txt center size={size} w="heavy" lh={1.04} ls={-0.066}>
+                    {source ? 'Record' : 'Catch it'}
+                  </Txt>
+                  <Txt center size={size} w="heavy" lh={1.06} ls={-0.066} color={C.accent}>
+                    {source ? 'vocals.' : 'while it’s live.'}
+                  </Txt>
+                </View>
+                <View style={{ width: '100%', gap: 12 }}>
+                  {source ? (
+                    <>
+                      <Action
+                        icon={Mic}
+                        label="Voice alone"
+                        variant="primary"
+                        disabled={start.busy}
+                        onPress={() => finish(undefined, '/capture?voice=1')}
+                      />
+                      <Action icon={AudioLines} label="Over a backing track" variant="outline" disabled={start.busy} onPress={() => finish(importBeat)} />
+                      <Action icon={ChevronLeft} label="Back" disabled={start.busy} onPress={() => setSource(false)} />
+                    </>
+                  ) : (
+                    <>
+                      <Action icon={Cable} label="Connect gear" variant="primary" disabled={start.busy} onPress={() => finish(undefined, '/capture')} />
+                      <View style={[s.row, { gap: 10, flexWrap: 'wrap', alignItems: 'stretch' }]}>
+                        <Action
+                          icon={Mic}
+                          label="Record vocals"
+                          variant="outline"
+                          style={{ flexGrow: 1, flexBasis: 154 * scale }}
+                          disabled={start.busy}
+                          onPress={() => setSource(true)}
+                        />
+                        {file}
+                      </View>
+                    </>
+                  )}
+                  {start.error && (
+                    <Txt center size={14} color={C.recText}>
+                      {start.error}
+                    </Txt>
+                  )}
+                  <View style={{ marginTop: 6, borderTopWidth: 1, borderColor: C.line, paddingTop: 16 }}>
+                    <Muted size={13} center>
+                      {live ? 'Input connected.' : 'Mic off.'}{' '}
+                      {settings.backup && backupAvailable ? 'Backup is on for saved work.' : 'Work is saved on this device.'}
+                    </Muted>
+                    <View style={[s.row, { justifyContent: 'center', flexWrap: 'wrap', gap: 2 }]}>
+                      <NavLink size={14} onPress={() => finish(undefined, '/settings')}>
+                        Manage backup
+                      </NavLink>
+                      <Action
+                        label="Open Library"
+                        icon={ArrowRight}
+                        size={16}
+                        style={{ flexDirection: 'row-reverse' }}
+                        disabled={start.busy}
+                        onPress={() => finish(undefined, '/')}
+                      />
+                    </View>
+                  </View>
+                </View>
+              </View>
+            </Reveal>
+          </View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  // Only the next useful action is lime: connecting, then continuing; a check that failed leads with the way that works.
   const failed = !!timing && !timing.measured;
   const measured = timing ? timing.measured : route.measured;
   const steps = (
@@ -113,56 +195,17 @@ function Onboarding() {
       {/* The first of the two setup steps closes the sheet; the second steps back to the first. */}
       {setup && <TopBar back={step === 'timing' ? { onBack: () => setStep('sound') } : true} left="Setup" />}
 
-      {step === 'welcome' && (
-        <>
-          {/* In the wide layout the brand panel already says this. */}
-          {!wide && (
-            <View style={{ gap: 12, paddingTop: 28 }}>
-              <Logo size={44} />
-              <Txt size={56} w="display" ls={-0.04} lh={1}>
-                Bounce
-              </Txt>
-              <Txt size={20} w="displayMedium" lh={1.25}>
-                Capture a beat. Freestyle over it. Hear it mastered in seconds.
-              </Txt>
-            </View>
-          )}
-          <View style={{ gap: 8, paddingTop: wide ? 40 : 8 }}>
-            {wide ? (
-              <Txt size={34} w="display" lh={1.05}>
-                Pick a beat to start
-              </Txt>
-            ) : (
-              <Eyebrow>Pick a beat to start</Eyebrow>
-            )}
-          </View>
-          {start.error && (
-            <Txt size={14} color={C.recText}>
-              {start.error}
-            </Txt>
-          )}
-          <View style={{ gap: 12 }}>
-            <Choice primary title="Capture from your gear" body="Plug in your MPC, sampler or audio interface by USB and press play." disabled={start.busy} onPress={() => finish(undefined, '/capture')} />
-            <Choice title="Import a file" body="A WAV, MP3 or M4A of a beat you already have." disabled={start.busy} onPress={() => finish(importBeat)} />
-          </View>
-          <Foot>
-            <NavLink tone="quiet" center size={14} onPress={() => finish(undefined, '/')}>
-              Just look around first
-            </NavLink>
-            <Muted size={13} center>
-              Everything is saved on this device. No account needed.
-            </Muted>
-          </Foot>
-        </>
-      )}
-
       {step === 'sound' && (
         <>
           <View style={{ gap: 8, paddingTop: 24 }}>
             <Txt size={34} w="display" lh={1.05}>
               Sound check
             </Txt>
-            <Muted size={15}>{live ? 'Make some noise: the meters should move. Wear headphones when you record vocals, so the beat stays out of the mic.' : 'Pick the input Bounce records from: a microphone for vocals, or your MPC, sampler or audio interface over USB.'}</Muted>
+            <Muted size={15}>
+              {live
+                ? 'Make some noise: the meters should move. Wear headphones when you record vocals, so the beat stays out of the mic.'
+                : 'Choose a microphone for vocals or an audio interface for your gear.'}
+            </Muted>
           </View>
           <Card>
             <View style={[s.row, { gap: 8 }]}>
@@ -175,17 +218,21 @@ function Onboarding() {
                 onPair={setPair}
                 onPick={(deviceId) => {
                   setSettings({ inputId: deviceId });
-                  void openInput(deviceId);
+                  void openInput(deviceId, 'mic');
                 }}
               />
             ) : (
               <>
-                <Muted>{input.error ?? 'The browser will ask for permission. Bounce only listens while you are capturing or recording.'}</Muted>
-                <Btn label={input.error ? 'Try again' : 'Connect an input'} busy={input.status === 'opening'} onPress={() => void openInput(settings.inputId, 'mic')} />
+                <Muted>{input.error ?? 'The browser will ask for permission. WAVFWD only listens while you are capturing or recording.'}</Muted>
+                <Btn
+                  label={input.error ? 'Try again' : 'Connect an input'}
+                  busy={input.status === 'opening'}
+                  onPress={() => void openInput(settings.inputId, 'mic')}
+                />
               </>
             )}
           </Card>
-          <Foot>
+          <View style={{ gap: 12 }}>
             {/* Until an input is connected, connecting is the one thing to do here; the close button leaves. */}
             {live ? (
               <Btn label="Continue" onPress={() => setStep('timing')} />
@@ -194,7 +241,7 @@ function Onboarding() {
                 Skip for now
               </NavLink>
             )}
-          </Foot>
+          </View>
         </>
       )}
 
@@ -204,7 +251,10 @@ function Onboarding() {
             <Txt size={34} w="display" lh={1.05}>
               Line up your takes
             </Txt>
-            <Muted size={15}>Every setup hears itself a little late. Bounce plays six clicks and listens for them, then shifts your vocals by exactly that much so they land on the beat.</Muted>
+            <Muted size={15}>
+              Every setup hears itself a little late. WAVFWD plays six clicks and listens for them, then shifts your vocals by exactly that much so they
+              land on the beat.
+            </Muted>
           </View>
           <Card>
             <Eyebrow accent={measured}>{measured ? 'Measured' : 'Using an estimate'}</Eyebrow>
@@ -235,7 +285,13 @@ function Onboarding() {
                   </>
                 ) : (
                   <>
-                    <Btn kind={timing ? 'outline' : 'primary'} label={timing ? 'Run it again' : 'Play the clicks'} busy={check.busy} onPress={runCheck} style={timing ? { flex: 0 } : undefined} />
+                    <Btn
+                      kind={timing ? 'outline' : 'primary'}
+                      label={timing ? 'Run it again' : 'Play the clicks'}
+                      busy={check.busy}
+                      onPress={runCheck}
+                      style={timing ? { flex: 0 } : undefined}
+                    />
                     <NavLink center size={14} onPress={() => !check.busy && setTapping(true)}>
                       Wearing earbuds? Clap or tap along instead
                     </NavLink>
@@ -244,30 +300,19 @@ function Onboarding() {
               </>
             )}
           </Card>
-          <Foot>
-            {/* Done is the amber button only once there is a measured figure to be done with. */}
-            <Btn kind={timing?.measured ? 'primary' : 'outline'} label={timing?.measured ? 'Done' : 'Use the estimate'} onPress={leave} disabled={check.busy || tapping} />
-          </Foot>
+          <View style={{ gap: 12 }}>
+            {/* Done is the lime button only once there is a measured figure to be done with. */}
+            <Btn
+              kind={timing?.measured ? 'primary' : 'outline'}
+              label={timing?.measured ? 'Done' : 'Use the estimate'}
+              onPress={leave}
+              disabled={check.busy || tapping}
+            />
+          </View>
         </>
       )}
     </>
   );
-
-  // Wide: the brand stays down the left through every step, and the step itself sits in a column on the right.
-  if (wide)
-    return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
-        <Brand />
-        <ScrollView
-          style={{ flex: 1 }}
-          contentContainerStyle={{ flexGrow: 1, alignItems: 'center', paddingLeft: 72, paddingRight: insets.right + 72, paddingTop: Math.max(56, insets.top + 16), paddingBottom: Math.max(56, insets.bottom + 16) }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View style={{ flexGrow: 1, width: '100%', maxWidth: 520, gap: 20 }}>{steps}</View>
-        </ScrollView>
-      </View>
-    );
 
   return (
     <Screen gap={20} padBottom={32}>

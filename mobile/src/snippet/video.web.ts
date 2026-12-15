@@ -114,7 +114,7 @@ function draw(g: CanvasRenderingContext2D, card: SnippetCard, cover: HTMLImageEl
   }
   g.fillStyle = cover ? C.text : C.bg;
   g.textBaseline = 'top';
-  g.font = `${f.title}px ${F.display}, sans-serif`;
+  g.font = `${f.title}px ${F.heavy}, sans-serif`;
   for (const line of wrap(g, card.title, W - pad * 2, f.titleLines)) {
     g.fillText(line, pad, y);
     y += f.title + 4;

@@ -1,6 +1,6 @@
-# Bounce app
+# WAVFWD app
 
-The Bounce app, built with Expo so one codebase serves the web now and the phone apps next.
+The WAVFWD app, built with Expo so one codebase serves the web now and the phone apps next.
 It runs in a browser today; the iPhone build still uses stand-ins for audio, storage and sharing.
 
 Needs Node 22.13 or newer (`nvm use 26`).
@@ -15,6 +15,12 @@ npm run web           # the app, at http://localhost:8081
 
 `npx convex dev` runs a local server without an account when you are not logged in to Convex.
 The app works without it: everything is saved in the browser, and backup simply waits.
+
+## Publish the web app
+
+Run `npm run deploy` from the repository root with Wrangler authenticated and the production Convex deploy key in the ignored `.deploy-key.local` file. This builds the Expo app against Convex and publishes the `wavfwd` Worker at [wavfwd.stefanstudio.com](https://wavfwd.stefanstudio.com).
+
+The original Bounce Worker stays separate. Both sites use the same Convex backend. Keep both origins in `APP_ORIGINS` for sign-in. Local songs and browser sessions remain specific to each origin.
 
 ### Accounts and AI covers
 
@@ -43,7 +49,7 @@ npx convex env set OPENROUTER_API_KEY <key>            # AI covers
 - `AI_IMAGE_MODEL` picks the OpenRouter image model (default `google/gemini-2.5-flash-image`),
   and `AI_FREE_IMAGES` how many covers a free account may make (default 10).
 
-`AI_UNLIMITED_EMAILS` is a comma-separated list of sign-in emails with no AI limit, for the people running Bounce.
+`AI_UNLIMITED_EMAILS` is a comma-separated list of sign-in emails with no AI limit, for the people running WAVFWD.
 
 Who may use AI is decided in one place, `convex/entitlements.ts`: a signed-in account gets the
 free allowance, and an account with `pro` set has no limit. Nothing sets `pro` yet; that is

@@ -10,9 +10,9 @@ import { Txt } from './kit';
 import { C, F, clock } from './theme';
 import { useWide } from './wide';
 
-const TITLE = 24;
+const TITLE = 38;
 // The wide layout has room for a bigger name.
-const TITLE_WIDE = 40;
+const TITLE_WIDE = 56;
 
 /**
  * The top of every screen that works on one song (Song, the mic and Mix): its name, its tempo,
@@ -44,7 +44,7 @@ export function SongHeader({ project, locked, children }: { project: Project; lo
           />
         ) : (
           <Pressable accessibilityRole="button" accessibilityLabel={`Rename ${project.name}`} disabled={locked} onPress={() => setNaming(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Txt size={size} w="display" ls={-0.02} lh={1.15} numberOfLines={2} style={{ flexShrink: 1 }}>
+            <Txt size={size} w="heavy" ls={-0.058} lh={1.15} numberOfLines={2} style={{ flexShrink: 1 }}>
               {project.name}
             </Txt>
             {/* A pencil says the name can be changed; it goes while a take is running, when it cannot. */}
@@ -55,8 +55,8 @@ export function SongHeader({ project, locked, children }: { project: Project; lo
             )}
           </Pressable>
         )}
-        <Txt size={13} color={C.muted}>
-          {[tempoLine(project) || 'Tempo not set', clock(project.beat.durationSec)].join(' · ')}
+        <Txt size={14} w="medium" color={C.muted}>
+          {[project.beat.voiceOnly ? 'Voice only' : tempoLine(project) || 'Tempo not set', clock(project.beat.durationSec)].join(' · ')}
         </Txt>
       </View>
       {children ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{children}</View> : null}

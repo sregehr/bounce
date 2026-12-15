@@ -47,8 +47,8 @@ export function WindowTrack({ peaks, height, from, span, onMove, snap = (f) => f
           'aria-valuetext': spoken,
           onKeyDown: (e: { key: string; preventDefault: () => void }) => {
             if (disabled) return;
-            if (e.key === 'ArrowRight') (e.preventDefault(), nudge(1));
-            if (e.key === 'ArrowLeft') (e.preventDefault(), nudge(-1));
+            if (e.key === 'ArrowRight') { e.preventDefault(); nudge(1); }
+            if (e.key === 'ArrowLeft') { e.preventDefault(); nudge(-1); }
           },
         }
       : {};
@@ -92,7 +92,7 @@ export function WindowTrack({ peaks, height, from, span, onMove, snap = (f) => f
       style={[{ height, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer', touchAction: 'pan-y', userSelect: 'none' } as ViewStyle) : null]}
     >
       {/* The lit stretch sits in a frame, so it reads as something to move. */}
-      {width > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: shown * width, width: Math.max(8, span * width), borderRadius: 8, borderWidth: 1.5, borderColor: C.accent, backgroundColor: 'rgba(255,176,32,0.12)' }} />}
+      {width > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: shown * width, width: Math.max(8, span * width), borderRadius: 8, borderWidth: 1.5, borderColor: C.accent, backgroundColor: 'rgba(223,255,34,0.12)' }} />}
       <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {bars.map((b, i) => (
           <View key={i} style={{ width: 2, height: b.h, borderRadius: 1, backgroundColor: b.c }} />

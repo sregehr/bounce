@@ -1,7 +1,7 @@
-// The Worker in front of the Bounce site. Everything is the built app, served as static files,
+// The Worker in front of the WAVFWD site. Everything is the built app, served as static files,
 // except two kinds of path:
 // - Listening links: /s/<code> is passed through to the listening page on the Convex server, so a
-//   link reads bounce.stefanstudio.com/s/... and not the server's own address.
+//   link reads wavfwd.stefanstudio.com/s/... and not the server's own address.
 // - Send to Suno: /suno-api/... is passed through to Suno. Suno only lets a browser call it from
 //   localhost, so the deployed app talks to Suno through here. Nothing is kept on the way.
 
@@ -59,6 +59,8 @@ export default {
     if (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
     const upstream = new URL(url.pathname + url.search, env.LINKS_ORIGIN);
     const headers = pick(request.headers, ['content-type', 'accept', 'accept-language']);
+    // The shared listening service also serves the original Bounce site.
+    headers.set('X-Listening-App', 'wavfwd');
     // Redirects are handed back as they are: after a note is left the page sends the browser to /s/<code> here.
     return fetch(upstream, { method: request.method, headers, body: request.method === 'POST' ? request.body : undefined, redirect: 'manual' });
   },

@@ -1,5 +1,5 @@
 // Larger building blocks shared by several screens.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { REMOVED_SHOWN_MS, redoSong, restoreProject, undoSong, useRemoved, useSongHistory } from '@/data/store';
@@ -159,12 +159,12 @@ export function ClapCheck({ input, onDone, onCancel }: { input: EngineState['inp
   const [click, setClick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const done = useRef(onDone);
-  done.current = onDone;
+  useLayoutEffect(() => { done.current = onDone; });
   // When each tap on the disc landed, on the same clock as the clicks.
   const taps = useRef<number[]>([]);
   const [tapped, setTapped] = useState(0);
   // A tap fills the circle at once and lets it drain, the way a clap swells it.
-  const fill = useRef(new Animated.Value(0)).current;
+  const [fill] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     let over = false;
@@ -278,7 +278,7 @@ const NO_SELECT = { userSelect: 'none' } as object;
  * `once` is for a delete that can be undone where it happened: one tap deletes, without asking.
  */
 export function SwipeRow({ children, label, onDelete, once }: { children: ReactNode; label: string; onDelete: () => void; once?: boolean }) {
-  const x = useRef(new Animated.Value(0)).current;
+  const [x] = useState(() => new Animated.Value(0));
   const [open, setOpen] = useState(false);
   const from = useRef(0);
   // A mouse drag ends with a click on whatever was pressed, which is the row itself. While dragging,
@@ -296,7 +296,9 @@ export function SwipeRow({ children, label, onDelete, once }: { children: ReactN
     if (reduceMotion()) x.setValue(from.current);
     else Animated.spring(x, { toValue: from.current, useNativeDriver: NATIVE, bounciness: 0, speed: 20 }).start();
   };
-  const pan = useRef(
+  // PanResponder stores these callbacks. The refs are read only during gestures.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
     PanResponder.create({
       // Only a sideways drag is taken, so the page still scrolls and a tap still reaches the row.
       onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
@@ -320,7 +322,7 @@ export function SwipeRow({ children, label, onDelete, once }: { children: ReactN
         setDragging(false);
       },
     }),
-  ).current;
+  );
   return (
     <View style={{ overflow: 'hidden' }}>
       <Pressable
@@ -364,14 +366,14 @@ export function UndoToast({ projectId, lift = 0 }: { projectId: string | null; l
   const insets = useSafeAreaInsets();
   const bar = useBar();
   const gutter = useGutter();
-  const [, again] = useState(0);
-  const left = undo && !undo.quiet ? undo.at + UNDO_SHOWN_MS - Date.now() : 0;
+  const until = undo && !undo.quiet ? undo.at + UNDO_SHOWN_MS : 0;
+  const [expired, expire] = useState(Date.now);
   useEffect(() => {
-    if (left <= 0) return;
-    const timer = setTimeout(() => again((n) => n + 1), left + 30);
+    if (!until) return;
+    const timer = setTimeout(() => expire(Date.now()), Math.max(0, until - Date.now()) + 30);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [undo?.at, undo?.label]);
+  }, [until]);
+  const left = until - expired;
   if (!projectId || !undo || left <= 0) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: gutter, right: gutter, bottom: bar.room + insets.bottom + 8 + lift, alignItems: 'center' }}>
@@ -398,14 +400,14 @@ export function DeletedToast() {
   const insets = useSafeAreaInsets();
   const bar = useBar();
   const gutter = useGutter();
-  const [, again] = useState(0);
-  const left = gone ? gone.at + REMOVED_SHOWN_MS - Date.now() : 0;
+  const until = gone ? gone.at + REMOVED_SHOWN_MS : 0;
+  const [expired, expire] = useState(Date.now);
   useEffect(() => {
-    if (left <= 0) return;
-    const timer = setTimeout(() => again((n) => n + 1), left + 30);
+    if (!until) return;
+    const timer = setTimeout(() => expire(Date.now()), Math.max(0, until - Date.now()) + 30);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gone?.at]);
+  }, [until]);
+  const left = until - expired;
   if (!gone || left <= 0) return null;
   const label = `${gone.name} deleted`;
   return (

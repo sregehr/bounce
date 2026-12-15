@@ -1,6 +1,6 @@
 // Who is at the mic. Naming an artist starts a session: new songs and takes are theirs, with
 // their name and the vocal sound saved for them, until the name is changed.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { recentArtists, sessionArtist } from '@/data/artists';
@@ -16,7 +16,11 @@ export function OnTheMic({ project, locked }: { project: Project; locked?: boole
   const recent = recentArtists(library);
   // The name as it is being typed. It takes effect when the field is left, so a half-typed name is nobody.
   const [name, setName] = useState(current?.name ?? '');
-  useEffect(() => setName(current?.name ?? ''), [current?.id, current?.name]);
+  const [previous, remember] = useState(current);
+  if (previous?.id !== current?.id || previous?.name !== current?.name) {
+    remember(current);
+    setName(current?.name ?? '');
+  }
 
   const settle = (called: string) => {
     const trimmed = called.trim();
@@ -25,7 +29,7 @@ export function OnTheMic({ project, locked }: { project: Project; locked?: boole
   };
   // Leaving the page with a name still in the field counts as leaving the field.
   const latest = useRef({ name, settle });
-  latest.current = { name, settle };
+  useLayoutEffect(() => { latest.current = { name, settle }; });
   useEffect(() => () => latest.current.settle(latest.current.name), []);
 
   // Their sound follows them: say so, so a changed mix is no surprise.

@@ -1,11 +1,11 @@
-// Bounce: the built Expo web app (mobile/dist-site/) served as static assets by a Worker (worker.js).
+// WAVFWD: the built Expo web app (mobile/dist-site/) served as static assets by a Worker (worker.js).
 // Unknown paths get index.html so the app's own routes (/vocals, /player, ...) work.
 // Deploy with: npm run deploy (wrangler needs Node 22.12 or newer). That publishes the Convex
 // server first (it needs .deploy-key.local in this folder holding CONVEX_DEPLOY_KEY; keep it out of mobile/,
 // where the Expo dev server tries to read any .env file) and builds the
 // site against it. npm run deploy:site-only ships the site with no server behind it.
 {
-  "name": "mpc-mastering",
+  "name": "wavfwd",
   "compatibility_date": "2026-11-13",
   // The Worker passes listening links (/s/<code>) through to the Convex server and Send to Suno's calls
   // (/suno-api/...) through to Suno; every other path is a static file.
@@ -18,7 +18,7 @@
   },
   // Where the listening pages are served from: the production Convex deployment's site address.
   "vars": { "LINKS_ORIGIN": "https://adjoining-bulldog-168.convex.site" },
-  // Keep the workers.dev address working alongside the custom domain.
-  "workers_dev": true,
-  "routes": [{ "pattern": "bounce.stefanstudio.com", "custom_domain": true }]
+  // Use the canonical origin for sign-in and listening links.
+  "workers_dev": false,
+  "routes": [{ "pattern": "wavfwd.stefanstudio.com", "custom_domain": true }]
 }

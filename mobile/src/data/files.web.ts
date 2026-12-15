@@ -20,7 +20,7 @@ function download(name: string, blob: Blob) {
  * What goes out as one file: a single file as it is, and several as one ZIP named `bundle`, so a
  * song sent with its stems or its split sheet arrives as one thing and not a handful.
  */
-export async function oneFile(files: OutFile[], bundle = 'Bounce export'): Promise<OutFile> {
+export async function oneFile(files: OutFile[], bundle = 'WAVFWD export'): Promise<OutFile> {
   if (files.length === 1) return files[0];
   // The archive is put together from the files where they are, with only its small headers made
   // here. Each file is looked at once, alone, for its checksum, so a long song's three WAVs are
@@ -40,7 +40,7 @@ export async function oneFile(files: OutFile[], bundle = 'Bounce export'): Promi
  * several files at once, so more than one is bundled into a single ZIP named `bundle`.
  * Returns the name of what was saved.
  */
-export async function saveFiles(files: OutFile[], bundle = 'Bounce export'): Promise<string> {
+export async function saveFiles(files: OutFile[], bundle = 'WAVFWD export'): Promise<string> {
   const f = await oneFile(files, bundle);
   download(f.name, f.data instanceof Blob ? f.data : new Blob([f.data], { type: f.type }));
   return f.name;

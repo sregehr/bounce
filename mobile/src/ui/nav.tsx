@@ -1,6 +1,6 @@
 // How screens that are not tabs come and go: sheets that rise over the screen you were on, and
 // the one control in the top-left corner that leaves any of them.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ComponentType } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Animated, Easing, PanResponder, Platform, Pressable, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useIsFocused, useLocalSearchParams, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,7 @@ import { Narrow } from './wide';
  * were doing, finish the task, and the sheet goes away to show the screen underneath again.
  * The setup walk-through joins them when it is opened from the mic screen (`/onboarding?setup=1`).
  */
-export const SHEETS = ['/player', '/cover', '/export', '/snippet'];
+export const SHEETS = ['/player', '/cover', '/export', '/snippet', '/compare'];
 
 type Sheet = {
   /** Closes the sheet: back to the screen underneath. */
@@ -45,6 +45,8 @@ type SheetOptions = {
   swipe?: 'handle' | 'anywhere';
   /** On the phone this one covers the whole screen (see `_layout`), so it keeps the layout for the screen's real size. */
   cover?: boolean;
+  /** Keep single-column tools within reach on a wide display. */
+  compact?: boolean;
 };
 
 /**
@@ -54,7 +56,7 @@ type SheetOptions = {
  * be dragged down, and Escape. A phone-sized window gets a card nearly the full height; a tablet
  * or desktop window gets one floating in the middle.
  */
-export function asSheet<P extends object>(Inner: ComponentType<P>, { fallback = '/', onClose, when, swipe = 'handle', cover }: SheetOptions = {}) {
+export function asSheet<P extends object>(Inner: ComponentType<P>, { fallback = '/', onClose, when, swipe = 'handle', cover, compact }: SheetOptions = {}) {
   function Presented(props: P) {
     const params = useLocalSearchParams();
     const on = when ? when(params) : true;
@@ -70,7 +72,7 @@ export function asSheet<P extends object>(Inner: ComponentType<P>, { fallback = 
         </SheetContext.Provider>
       );
     return (
-      <WebSheet close={close} swipe={swipe}>
+      <WebSheet close={close} swipe={swipe} compact={compact}>
         <Inner {...props} />
       </WebSheet>
     );
@@ -82,14 +84,14 @@ export function asSheet<P extends object>(Inner: ComponentType<P>, { fallback = 
 /** How far down a sheet is dragged, in points, before letting go closes it. */
 const DISMISS_AFTER = 120;
 
-function WebSheet({ children, close, swipe }: { children: React.ReactNode; close: () => void; swipe: 'handle' | 'anywhere' }) {
+function WebSheet({ children, close, swipe, compact }: { compact?: boolean; children: React.ReactNode; close: () => void; swipe: 'handle' | 'anywhere' }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const still = useReduceMotion();
   const focused = useIsFocused();
   // 0 is away, 1 is in place; `drag` is how far a finger has pulled it down.
-  const shown = useRef(new Animated.Value(0)).current;
-  const drag = useRef(new Animated.Value(0)).current;
+  const [shown] = useState(() => new Animated.Value(0));
+  const [drag] = useState(() => new Animated.Value(0));
   const leaving = useRef(false);
 
   useEffect(() => {
@@ -109,7 +111,7 @@ function WebSheet({ children, close, swipe }: { children: React.ReactNode; close
     });
   }, [close, drag, shown, still]);
   const latest = useRef(dismiss);
-  latest.current = dismiss;
+  useLayoutEffect(() => { latest.current = dismiss; });
 
   // Escape closes the sheet on top, as it does a dialog anywhere else in a browser.
   useEffect(() => {
@@ -125,7 +127,9 @@ function WebSheet({ children, close, swipe }: { children: React.ReactNode; close
     return () => document.removeEventListener('keydown', onKey);
   }, [focused]);
 
-  const pan = useRef(
+  // PanResponder stores these callbacks. The refs are read only during gestures.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
     PanResponder.create({
       onStartShouldSetPanResponder: () => swipe === 'handle',
       // Only a drag that sets off downwards is taken, so sliders and taps inside the sheet still work.
@@ -137,10 +141,10 @@ function WebSheet({ children, close, swipe }: { children: React.ReactNode; close
       },
       onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: NATIVE, bounciness: 0, speed: 20 }).start(),
     }),
-  ).current;
+  );
 
   // A phone-sized window: nearly full height, square at the bottom. Anything bigger: a card with room around it.
-  const wide = width >= 1000 && width > height;
+  const wide = !compact && width >= 1000 && width > height;
   const phone = !wide && width < 600;
   const frame: ViewStyle = phone
     ? { left: 0, right: 0, top: insets.top + 10, bottom: 0, borderTopLeftRadius: 18, borderTopRightRadius: 18 }

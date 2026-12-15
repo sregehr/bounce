@@ -101,7 +101,7 @@ export const cover = action({
     try {
       response = await fetch("https://openrouter.ai/api/v1/images", {
         method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "Bounce" },
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "X-Title": "WAVFWD" },
         body: JSON.stringify({
           model,
           prompt: ASK[args.kind](scene),

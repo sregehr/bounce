@@ -7,7 +7,6 @@ import { patchProject, removeProject } from '@/data/store';
 import { barsIn } from '@/data/studio';
 
 import { BeatPlayer } from './BeatPlayer';
-import { useArmed } from './hooks';
 import { Btn, Card, Chip, Eyebrow, Muted, NavLink, Txt, s } from './kit';
 import { Stat } from './parts';
 import { C, db, lufs, rateLabel } from './theme';
@@ -30,7 +29,7 @@ export function BeatCard({ project, open, onToggle, note }: { project: Project; 
         </NavLink>
       </View>
       {/* With a take, the song's own player is the one in view, so the beat alone plays from the open card. */}
-      {(open || !hasTake) && <BeatPlayer project={project} note={hasTake ? undefined : note} />}
+      {open && <BeatPlayer project={project} note={hasTake ? undefined : note} />}
       {open && (
       <View style={{ gap: 6 }}>
         <Btn

@@ -1,5 +1,6 @@
 // End-to-end run of the web app in headless Chrome, with a fake microphone
 // (Chrome's built-in test tone) standing in for real audio input.
+// Standalone flows: wavfwd covers master auditions and remix drafts. recovery forces a capture save error.
 // Usage: node test/e2e.mjs [flow]   Screenshots go to $SHOTS (default ./.e2e).
 // VIEW=<width>x<height> sets the window size (default 390x844, a phone).
 import { spawnSync } from 'node:child_process';
@@ -28,7 +29,11 @@ const WIDE = viewWidth >= 1000 && viewWidth > viewHeight;
 const IN_VAULT = WIDE ? 'Deleting a song here' : 'Search your songs';
 await page.setViewport({ width: viewWidth, height: viewHeight, deviceScaleFactor: 2 });
 // TEXT=22.4px runs everything at a larger text size (16px is the usual; 22.4px is the largest the app follows), for looking over the screenshots.
-if (process.env.TEXT) await page.evaluateOnNewDocument((size) => document.documentElement.style.setProperty('font-size', size), process.env.TEXT);
+if (process.env.TEXT) await page.evaluateOnNewDocument((size) => {
+  const apply = () => document.documentElement.style.setProperty('font-size', size);
+  if (document.documentElement) apply();
+  else document.addEventListener('DOMContentLoaded', apply, { once: true });
+}, process.env.TEXT);
 const problems = [];
 const chatter = new Set();
 page.on('console', (m) => {
@@ -194,6 +199,8 @@ async function slide(label, fraction) {
   await sleep(200);
 }
 const state = (expr) => page.evaluate(expr);
+// Wait for the sheet to finish rising, without scrolling it into view.
+const onScreen = (expr) => page.waitForFunction(expr, { timeout: 3000 }).then(() => true, () => false);
 /** Puts a finger down on a slider (found by its label), away from its thumb, and drags up the page, as scrolling does. */
 async function scrollOver(label) {
   const box = await page.evaluate((label) => {
@@ -322,8 +329,8 @@ async function checkBeatChoices() {
 
 async function onboarding() {
   await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
-  await expectText('Capture a beat. Freestyle over it.', 'onboarding opens on first launch', 60000);
-  // First launch is one screen: what Bounce is, and the ways to bring a beat in. Nothing is asked before there is a beat.
+  await expectText('Your sound.', 'onboarding opens on first launch', 60000);
+  // First launch is one screen: what WAVFWD is, and the ways to bring a beat in. Nothing is asked before there is a beat.
   await expectText('Pick a beat to start', 'the welcome leads straight to adding a beat');
   log(!/What do you go by|Keep it yours|Sound check/.test(await text()) && !(await showing('Get started')), 'with no name, account or sound check in the way');
   await shot('01-welcome');
@@ -388,14 +395,14 @@ async function onboarding() {
   await page.goto(BASE + '/profile', { waitUntil: 'networkidle2', timeout: 120000 });
   await expectText('Who makes your beats?', 'the profile holds the producer name');
   await type('Producer name', 'Lowkey');
-  await tap('Song');
-  await expectText('No takes yet', 'the Song tab opens the song before anything is recorded');
+  await tap('Takes');
+  await expectText('No takes yet', 'the Takes tab opens the song before anything is recorded');
   // With no take yet, recording one is the button that leads; mastering the beat alone is in its details.
   log((await showing('Record a take')) && !(await showing('Master the beat')), 'and leads with recording a take');
   await tap('Play the beat');
   let beatPlaying = false;
   for (let i = 0; i < 20 && !beatPlaying; i++) (beatPlaying = await showing('Pause the beat')) || (await sleep(500));
-  log(beatPlaying, 'the beat plays from the Song tab before any take');
+  log(beatPlaying, 'the beat plays from the Takes tab before any take');
   await tap('Pause the beat', { optional: true });
   await tap('Home');
   await expectText('Your beats', 'Home shows the imported beat');
@@ -411,13 +418,13 @@ const transportPlaying = () => state(() => !![...document.querySelectorAll('[rol
 
 async function song() {
   // Nothing is recorded yet: Song opens the song and says so, and Mix has the beat by itself and leads to the mic.
-  await tap('Song');
+  await tap('Takes');
   await expectText('No takes yet', 'Song opens the song before anything is recorded');
   await shot('06b-song-empty');
   await tap('Mix');
   await expectText('The beat by itself', 'Mix stays on its own tab and mixes the beat alone');
   log(!(await showing('Upfront')), 'without the vocal styles');
-  log(await state(() => { const lit = (name) => getComputedStyle([...document.querySelectorAll('[role=tab]')].find((n) => n.getAttribute('aria-label') === name)).backgroundColor !== 'rgba(0, 0, 0, 0)'; return lit('Mix') && !lit('Song'); }), 'the Mix tab is the one lit');
+  log(await state(() => { const lit = (name) => getComputedStyle([...document.querySelectorAll('[role=tab]')].find((n) => n.getAttribute('aria-label') === name)).backgroundColor !== 'rgba(0, 0, 0, 0)'; return lit('Mix') && !lit('Takes'); }), 'the Mix tab is the one lit');
   await tap('Record a take');
   await expectText('On the mic', 'vocals screen opens');
   await expectText('Tap to record', 'microphone connects by itself once allowed', 8000);
@@ -463,8 +470,10 @@ async function song() {
   await sleep(300);
   log(!/Playing it raw/.test(await text()) && /Hear it raw/.test(await text()), 'and tapping it again brings the polish back');
   log(!(await showing('Mix B')) && !(await showing('Save this mix')) && (await showing('Undo')) && (await showing('More for this mix')), 'the page has undo and a menu beside its status');
+  // The render can finish during the tap helper's settle delay.
+  const rendering = page.waitForFunction(() => /Updating…|Polishing…/.test(document.body.innerText), { polling: 'mutation', timeout: 4000 }).then(() => true, () => false);
   await tap('Melodic');
-  await expectText(/Updating…|Polishing…/, 'changing the style re-renders', 4000);
+  log(await rendering, 'changing the style re-renders');
   await expectText(/Polished\s/, 'second polish finishes', 30000);
   await expectText('Double the vocal');
   await slide('Vocal level', 0.9);
@@ -496,7 +505,7 @@ async function song() {
   await tap('Auto');
   await expectText('Starting from what Auto chose for this beat', 'and Auto puts the beat back', 5000);
   await tap('Vocal');
-  log(!(await showing('Mix A')) && !(await showing('Mix B')) && !(await showing('Save this mix')) && !/Saved mixes|Compare/i.test(await text()), 'with no second mix and no saved mixes');
+  log(!(await showing('Mix A')) && !(await showing('Mix B')) && !(await showing('Save this mix')) && !/Saved mixes/i.test(await text()) && await showing('Compare masters'), 'one saved mix with non-destructive master previews');
   await shot('10-fine-tune');
   await expectText('saved as you change it', 'the page says the mix is kept as it is changed');
   await slide('Vocal level', 0.5);
@@ -574,8 +583,8 @@ async function song() {
   await expectText(/Take 3 · 0:0\d/, 'the mix is of the new take');
   await expectText(/Polished\s/, 'and it is polished', 30000);
   await tap('Pause', { optional: true });
-  // The Song tab lists every take; tapping one picks it and plays it polished over the beat.
-  await tap('Song');
+  // The Takes tab lists every take; tapping one picks it and plays it polished over the beat.
+  await tap('Takes');
   await expectText('3 takes', 'Song lists the takes');
   await expectText(/0:0\d · picked/, 'and marks the one that is picked');
   // Swiping a take shows Delete without deleting; tapping the row closes it again.
@@ -646,12 +655,12 @@ async function song() {
   log((await lyricsNow()) === 'Night bus rolling, city on mute\nEvery red light is a breath I use', 'and Redo puts it back', JSON.stringify(await lyricsNow()));
   // On a phone the lyrics now have a tab of their own, beside the takes.
   if (!WIDE) {
-    log((await showing('Takes')) && (await showing('Lyrics')), 'on a phone the takes and the lyrics are two tabs');
-    await tap('Takes');
+    log((await showing('Audio')) && (await showing('Lyrics')), 'on a phone the takes and the lyrics are two tabs');
+    await tap('Audio');
     await expectText('Take 1, polished over the beat', 'and the takes are a tap away', 30000);
   }
   await tap('Pause', { optional: true });
-  log(!(await showing('Repeat')) && !(await showing('8 bars')), 'the Song tab has no Repeat or bars either');
+  log(!(await showing('Repeat')) && !(await showing('8 bars')), 'the Takes tab has no Repeat or bars either');
   await tap('Pause', { optional: true });
   log(!(await showing('Master the beat')), 'with takes on the song, the beat card is gone');
   log(!/Beat details/i.test(await text()), 'and so is the way into its details');
@@ -723,7 +732,7 @@ async function song() {
     await page.evaluate(`(${scroller})().scrollTop = 320`);
     await sleep(400);
     const before = await page.evaluate(`(() => { const n = (${scroller})(); return [n.scrollTop, n.scrollHeight, n.clientHeight].join('/'); })()`);
-    await tap('Song');
+    await tap('Takes');
     await expectText('Lyrics', 'Song opens from Mix');
     await tap('Mix');
     await expectText('Finish song', 'and Mix opens again');
@@ -820,7 +829,7 @@ async function finish() {
   await expectText('Save to the Vault', 'Finish song opens the last step directly');
   await expectText('Add a photo of the artist', 'the cover opens on the picture, asking for a photo');
   log(/You can add or change the cover later/.test(await text()) || WIDE, 'and says it can wait');
-  log(await state(() => { const r = [...document.querySelectorAll('[role=button]')].filter((n) => n.getBoundingClientRect().width > 0 && n.innerText?.trim() === 'Save to the Vault').pop()?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= window.innerHeight; }), 'Save to the Vault is in view without scrolling');
+  log(await onScreen(() => { const r = [...document.querySelectorAll('[role=button]')].filter((n) => n.getBoundingClientRect().width > 0 && n.innerText?.trim() === 'Save to the Vault').pop()?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= window.innerHeight; }), 'Save to the Vault is in view without scrolling');
   await type('Song title', 'Night bus');
   await type('Artist on this song', 'Mina Cole');
   await expectText('Add a photo of Mina Cole', 'the photo is asked for by the artist\'s name');
@@ -851,7 +860,7 @@ async function finish() {
   await expectText('What is it for?', 'Share on a finished song opens on what it is for');
   log(!/Loudness|WAV, 24-bit/.test(await text()), 'with the loudness and format settings one step in');
   await expectText(/1 file · WAV 16-bit · loud, −9 LUFS/, 'a line under the button says what will be sent');
-  log(await state(() => { const r = [...document.querySelectorAll('[role=button]')].filter((n) => n.getBoundingClientRect().width > 0 && /^(Save|Share) 1 file$/.test(n.innerText?.trim() ?? '')).pop()?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= window.innerHeight; }), 'and the button is in view without scrolling');
+  log(await onScreen(() => { const r = [...document.querySelectorAll('[role=button]')].filter((n) => n.getBoundingClientRect().width > 0 && /^(Save|Share) 1 file$/.test(n.innerText?.trim() ?? '')).pop()?.getBoundingClientRect(); return !!r && r.top >= 0 && r.bottom <= window.innerHeight; }), 'and the button is in view without scrolling');
   await shot('14-export');
   await tap('Send to an engineer');
   await expectText(/3 files in one ZIP · WAV 24-bit · as mastered · instrumental and vocals/, 'a choice sets loudness, format and extras together');
@@ -1037,13 +1046,13 @@ async function finish() {
   await openSong('Night bus');
   if (WIDE) await tap('Open the player full screen');
   await expectText('Prod. Lowkey', 'a Vault song opens in the player', 15000);
-  log(await state(() => ![...document.querySelectorAll('[role=tab]')].some((n) => n.getBoundingClientRect().width > 0 && n.getAttribute('aria-label') === 'Song')), 'the player is full screen');
+  log(await state(() => ![...document.querySelectorAll('[role=tab]')].some((n) => n.getBoundingClientRect().width > 0 && n.getAttribute('aria-label') === 'Takes')), 'the player is full screen');
   await tap('Close the player');
   await expectText(IN_VAULT, 'closing the player returns to the Vault');
   // On a wide screen the Vault shows around the player's card, so its text is there before the card has gone.
   log(await page.waitForFunction(() => location.pathname !== '/player', { timeout: 5000 }).then(() => true, () => false), 'and the player itself is gone');
   // Playing a finished song does not open the beat it came from: that beat is done, so Song and Mix go to one still in progress.
-  await tap('Song');
+  await tap('Takes');
   await expectText('First take', 'with a song finished, Song opens a beat still in progress', 10000);
   log(!/3 takes/.test(await text()), 'and not the beat the finished song came from');
   await tap('Mix');
@@ -1135,7 +1144,7 @@ async function library() {
     await expectText('Every red light is a breath I use', 'on a phone the mic screen has the lyrics on a tab');
     log(await showing('Start recording'), 'with a record button under them');
     await shot('24-mic-lyrics');
-    await tap('Record');
+    await tap('Session');
   }
   // On the mic holds who is recording, not the microphone or a count-in switch: the microphone is on the record page's Mic and timing row, and every take counts in.
   await openSetup();
@@ -1156,7 +1165,7 @@ async function library() {
   await tap('Connect', { optional: true });
   await expectText('Connected', 'capture screen connects', 10000);
   await tap('Arm recording');
-  await expectText('Recording', 'recording starts at the first sound', 8000);
+  await expectText('Started automatically at first sound', 'recording starts at the first sound', 8000);
   await sleep(4500);
   await shot('25-record');
   // The same goes for a beat being captured.
@@ -1165,12 +1174,12 @@ async function library() {
   log(new URL(page.url()).pathname === '/record' && /Recording/i.test(await text()), 'Back does not leave a capture that is running', page.url());
   await tap('Stop recording');
   await expectText('Nothing recorded over this beat yet', 'a captured beat opens on its Song page', 20000);
-  await tap('Song');
-  await expectText('Not in the Vault yet', 'and its song is on the Song tab');
+  await tap('Takes');
+  await expectText('Not in the Vault yet', 'and its song is on the Takes tab');
   // Its details, where it is named and mastered alone, open in place.
   await tap('Beat details', { exact: false });
   await expectText('Beat captured', 'captured beat is saved', 10000);
-  await expectText('Master the beat', 'its details open inside the Song tab');
+  await expectText('Master the beat', 'its details open inside the Takes tab');
   await shot('26-captured');
   // Master it as an instrumental.
   await tap('Master the beat', { exact: false });
@@ -1180,11 +1189,11 @@ async function library() {
   // With no vocal the beat is the whole track, so there is the master alone and no tabs to choose between.
   log(/Starting from the \w+ master/.test(await text()) && !(await showing('Beat')) && !(await showing('Vocal')), 'with the master chain alone, and no Vocal or Beat tab');
   log(!(await showing('Upfront')) && !/Vocal level|Double the vocal|Beat sound|Beat level/i.test(await text()), 'and none of the vocal or beat controls');
-  log((await showing('Finish song')) && (await showing('Home', 'tab')) && (await showing('Vault', 'tab')), 'the navigation stays at the bottom, and the song can be finished from here');
+  log((await showing('Finish song')) && (await showing('Home', 'link')) && (await showing('Vault', 'link')), 'the navigation remains available, and the song can be finished from here');
   await shot('26b-beat-on-mix');
   await tap('Pause', { optional: true });
-  await tap('Song');
-  await expectText('Not in the Vault yet', 'the Song tab leads back to its song');
+  await tap('Takes');
+  await expectText('Not in the Vault yet', 'the Takes tab leads back to its song');
   if (!(await tap('Delete this beat', { optional: true, exact: false }))) {
     await tap('Beat details', { exact: false });
     await tap('Delete this beat', { exact: false });
@@ -1196,8 +1205,8 @@ async function library() {
   // Import one of the exported files as a new beat.
   await choose('Import a file', path.join(DOWNLOADS, 'Night bus.wav'));
   await expectText('Nothing recorded over this beat yet', 'an imported file opens on its Song page', 30000);
-  await tap('Song');
-  await expectText('Not in the Vault yet', 'and its song is on the Song tab');
+  await tap('Takes');
+  await expectText('Not in the Vault yet', 'and its song is on the Takes tab');
   await tap('Beat details', { exact: false });
   await expectText('Beat imported', 'an imported file becomes a beat', 10000);
   await expectText(/\d+ BPM/, 'a tempo is found for it');
@@ -1222,7 +1231,7 @@ async function library() {
   await tap('Home');
   await choose('Import a file', path.join(DOWNLOADS, 'Basement tape.wav'));
   await expectText('Nothing recorded over this beat yet', 'a 48 kHz file is imported', 30000);
-  await tap('Song');
+  await tap('Takes');
   await expectText('100 BPM', 'its tempo is found');
   await tap('Beat details', { exact: false });
   await expectText('48 kHz');
@@ -1244,7 +1253,7 @@ async function library() {
   await tap('Switch song, now Basement tape');
   await tap('All beats');
   await expectText('Your beats', 'and All beats leads to Home');
-  log(await showing('Bounce: home', 'link'), 'where the logo is back');
+  log(await showing('WAVFWD: home', 'link'), 'where the logo is back');
   await tap('Freestyle over Basement tape');
   await expectText('On the mic', 'the mic screen opens for the new beat', 10000);
   await tap('8 bars');
@@ -1309,7 +1318,7 @@ async function library() {
   await tap('Stop playing', { optional: true });
   await tap('Exit artist view');
   await expectText('On the mic', 'leaving it returns to the full mic screen');
-  await tap('Song');
+  await tap('Takes');
   await expectText('2 takes', 'the take recorded in the artist view is on the song');
   await swipeLeft('Take 3');
   await tap('Delete take 3');
@@ -1323,7 +1332,7 @@ async function library() {
   await expectText('1 take', 'and the song is as it was left', 20000);
 
   // Swipe to delete: a take from the song, then the beat from Home.
-  await tap('Song');
+  await tap('Takes');
   await expectText('1 take', 'Song shows the new take');
   await swipeLeft('Take 1');
   await tap('Delete take 1');
@@ -1358,7 +1367,7 @@ async function library() {
   }
   await expectText('Bring a beat', 'home is empty once every beat is deleted');
   await shot('29-home-empty');
-  await tap('Song');
+  await tap('Takes');
   await expectText('No song yet', 'Song stays put and says why it is empty');
   await expectText('Add a beat', 'and offers the ways to add a beat');
   await shot('30-no-song');
@@ -1446,11 +1455,58 @@ const openSettings = async () => {
   await expectText('Storage', 'Settings opens');
 };
 
-/** What happens when things go wrong: storage that cannot be read or written, a backup with no room, a server that is away. */
+/** Starts from Home, forces a write error, then verifies recovery of the original capture. */
+async function captureRecovery() {
+  // ----- A captured beat that cannot be stored -----
+  await tap('New session');
+  await tap('Connect gear');
+  await tap('Connect', { optional: true });
+  await expectText('Connected', 'the capture screen connects', 10000);
+  await setFault('write');
+  await tap('Start on sound');
+  await expectText('remaining', 'a capture starts at the first sound', 8000);
+  log(await asksBeforeLeaving(), 'while a beat is being captured, closing or reloading the tab asks first');
+  await sleep(4000);
+  await tap('Stop recording');
+  await expectText('That capture could not be saved', 'a capture that cannot be stored says so', 30000);
+  await expectText('captured, not saved yet');
+  log((await shows('Try again')) && (await shows('Save as a file')) && (await shows('Discard capture')), 'and offers to try again, save it as a file, or discard it');
+  log(await asksBeforeLeaving(), 'with a capture waiting to be saved, leaving still asks first');
+  log(!(await showing('Home')) && !(await showing('Mix')), 'navigation stays hidden until this capture is resolved');
+  await shot('34-capture-unsaved');
+  await tap('Try again');
+  await sleep(600);
+  for (let i = 0; i < 60 && !(await shows('Try again')); i++) await sleep(250);
+  log(/That capture could not be saved/.test(await text()), 'trying again while storage still fails keeps the capture in hand');
+  const had = downloads().length;
+  await tap('Save as a file');
+  await expectText(/Saved to your downloads as Untitled beat \d+\.wav/, 'a capture that cannot be stored can be saved as a file', 20000);
+  const beatFile = (await waitDownloads(had + 1)).find((f) => /^Untitled beat \d+\.wav$/.test(f));
+  const beatBytes = beatFile ? fs.readFileSync(path.join(DOWNLOADS, beatFile)) : null;
+  log(!!beatBytes && beatBytes.toString('latin1', 0, 4) === 'RIFF' && beatBytes.readUInt16LE(22) === 2 && beatBytes.length > 200000, 'the file is the capture, as a stereo WAV', beatBytes ? `${beatFile}, ${beatBytes.length} bytes` : 'missing');
+  log(await shows('Try again'), 'and the capture is still in hand, in case storage comes back');
+  // Discarding listens for a new capture, which the test tone starts straight away.
+  await tap('Discard capture');
+  log((await shows('Try again')) && (await shows('Tap again to discard')), 'discarding the only copy requires confirmation');
+  await tap('Tap again to discard');
+  await expectText('remaining', 'discarding it listens for a new capture', 8000);
+  log(!/could not be saved/.test(await text()), 'with the message gone');
+  await sleep(4000);
+  await tap('Stop recording');
+  await expectText('That capture could not be saved', 'the next capture fails the same way', 30000);
+  await setFault(null);
+  await tap('Try again');
+  await expectText('Your first take will appear here', 'trying again once storage works saves the capture and opens its Song page', 30000);
+  log(!(await asksBeforeLeaving()), 'and the tab can be closed again');
+  await tap('Takes');
+  await tap('Beat details', { exact: false });
+  await expectText(/Beat captured/i, 'as a captured beat');
+}
+
 async function failures() {
   // ----- A change made in the last moment before the page goes away -----
   // Changes are saved a quarter of a second after they are made, so this one is still waiting when the page reloads.
-  await tap('Song');
+  await tap('Takes');
   await expectText('Lyrics', 'Song opens');
   await sleep(1000);
   await tap('Add lyrics', { optional: true });
@@ -1556,7 +1612,7 @@ async function failures() {
   log(!(await shows('Try again')) && !/could not be saved|waiting to be saved/.test(await text()), 'the second tap discards the take');
   log(!(await asksBeforeLeaving()), 'and the tab can be closed again');
   await setFault(null);
-  await tap('Song');
+  await tap('Takes');
   await expectText('1 take', 'only the take that was saved is in the song');
   log(!/2 takes/.test(await text()), 'the two that were not saved are not');
 
@@ -1577,48 +1633,7 @@ async function failures() {
   await shot('33-layer-recorded');
   await tap('Pause', { optional: true });
 
-  // ----- A captured beat that cannot be stored -----
-  await tap('Home');
-  await tap('New beat', { optional: true });
-  await tap('Capture from your gear');
-  await tap('Connect', { optional: true });
-  await expectText('Connected', 'the capture screen connects', 10000);
-  await setFault('write');
-  await tap('Arm recording');
-  await expectText('Recording', 'a capture starts at the first sound', 8000);
-  log(await asksBeforeLeaving(), 'while a beat is being captured, closing or reloading the tab asks first');
-  await sleep(4000);
-  await tap('Stop recording');
-  await expectText('That capture could not be saved', 'a capture that cannot be stored says so', 30000);
-  await expectText('captured, not saved yet');
-  log((await shows('Try again')) && (await shows('Save as a file')) && (await shows('Discard capture')), 'and offers to try again, save it as a file, or discard it');
-  log(await asksBeforeLeaving(), 'with a capture waiting to be saved, leaving still asks first');
-  await shot('34-capture-unsaved');
-  await tap('Try again');
-  await sleep(600);
-  for (let i = 0; i < 60 && !(await shows('Try again')); i++) await sleep(250);
-  log(/That capture could not be saved/.test(await text()), 'trying again while storage still fails keeps the capture in hand');
-  had = downloads().length;
-  await tap('Save as a file');
-  await expectText(/Saved to your downloads as Untitled beat \d+\.wav/, 'a capture that cannot be stored can be saved as a file', 20000);
-  const beatFile = (await waitDownloads(had + 1)).find((f) => /^Untitled beat \d+\.wav$/.test(f));
-  const beatBytes = beatFile ? fs.readFileSync(path.join(DOWNLOADS, beatFile)) : null;
-  log(!!beatBytes && beatBytes.toString('latin1', 0, 4) === 'RIFF' && beatBytes.readUInt16LE(22) === 2 && beatBytes.length > 200000, 'the file is the capture, as a stereo WAV', beatBytes ? `${beatFile}, ${beatBytes.length} bytes` : 'missing');
-  log(await shows('Try again'), 'and the capture is still in hand, in case storage comes back');
-  // Discarding listens for a new capture, which the test tone starts straight away.
-  await tap('Discard capture');
-  await expectText('Recording', 'discarding it listens for a new capture', 8000);
-  log(!/could not be saved/.test(await text()), 'with the message gone');
-  await sleep(4000);
-  await tap('Stop recording');
-  await expectText('That capture could not be saved', 'the next capture fails the same way', 30000);
-  await setFault(null);
-  await tap('Try again');
-  await expectText('Nothing recorded over this beat yet', 'trying again once storage works saves the capture and opens its Song page', 30000);
-  log(!(await asksBeforeLeaving()), 'and the tab can be closed again');
-  await tap('Song');
-  await tap('Beat details', { exact: false });
-  await expectText('Beat captured', 'as a captured beat');
+  await captureRecovery();
 
   if (!hasBackup) return;
 
@@ -1663,9 +1678,9 @@ async function failures() {
   offline = true;
   await cdp.send('Network.enable');
   await cdp.send('Network.setBlockedURLs', { urls: [`*${new URL(serverOrigin).host}*`] });
-  await tap('Delete everything on this device');
-  await tap('Tap again to delete every beat, take and cover on this device');
-  await expectText('Capture a beat. Freestyle over it.', 'everything on the device is deleted and the welcome opens', 30000);
+  await tap('Delete everything here and in backup');
+  await tap('Tap again to permanently delete every beat, take and cover here and in your backup');
+  await expectText('Your sound.', 'everything on the device is deleted and the welcome opens', 30000);
   await sleep(600);
   log((await stored('', 'blobs')) === '[]' && JSON.parse(await stored('library')).projects.length === 0, 'no song or audio is left on the device');
   const owed = JSON.parse(await stored('erase'));
@@ -1685,8 +1700,97 @@ async function failures() {
   log((await stored('erase')) === '[]', 'and nothing is owed any more');
 }
 
-const flows = { onboarding, song, finish, library, failures };
-const order = flow === 'all' ? Object.keys(flows) : flow.split(',');
+// Standalone flow in a clean profile. Exercises real renders without sending music to a provider.
+async function wavfwd() {
+  const requests = [];
+  page.on('request', req => { if (new URL(req.url()).hostname.includes('suno.')) requests.push(req.method()); });
+  if (process.env.STILL) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+  await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
+  await expectText('Catch it', 'WAVFWD welcome', 60000);
+  await sleep(950);
+  await shot('welcome');
+  await choose('Import file', writeTestBeat(SHOTS, 'Night Bus'));
+  await expectText('Your first take will appear here', 'file opens in Takes', 30000);
+  await sleep(450);
+  await shot('takes');
+  await tap(viewWidth < 420 ? 'Record' : 'Record vocals');
+  await tap('Connect a microphone', { optional: true });
+  await expectText('Record vocals', 'ready to record');
+  await sleep(450);
+  await shot('record');
+  await tap('Input settings');
+  await expectText('Play the clicks', 'input shortcut opens timing');
+  await tap('Back to recording');
+  await openSetup();
+  await tap('Open artist view');
+  await expectText('Exit artist view');
+  const diameter = await state(() => {
+    const r = document.querySelector('[aria-label="Start recording"]')?.getBoundingClientRect();
+    return r ? Math.min(r.width, r.height) : 0;
+  });
+  log(diameter >= 140, 'artist view keeps a large target', `${diameter} points`);
+  await shot('artist');
+  await tap('Exit artist view');
+  await tap('Session');
+  await tap('Mix');
+  await expectText('Compare masters', 'master comparisons available');
+  await sleep(600);
+  await shot('mix');
+  await tap('Compare masters');
+  await expectText('Current mix', 'comparison opens');
+  await expectText('LUFS', 'current master renders', 30000);
+  await tap('Play Punchy');
+  await page.waitForSelector('[aria-label="Pause Punchy"]', { visible: true, timeout: 30000 });
+  await sleep(450);
+  await shot('compare');
+  const style = async () => JSON.parse(await stored('library')).projects[0].master.style;
+  log(await style() === 'Auto', 'audition leaves the saved chain alone');
+  await tap('Close');
+  await sleep(500);
+  log(await style() === 'Auto', 'closing cancels the preview');
+  await tap('Compare masters');
+  await expectText('Current mix');
+  await tap('Play Punchy');
+  await page.waitForSelector('[aria-label="Pause Punchy"]', { visible: true, timeout: 30000 });
+  await tap('Keep version');
+  await sleep(900);
+  log(await style() === 'Punchy', 'Keep commits the master');
+  await tap('Undo');
+  await sleep(650);
+  log(await style() === 'Auto', 'undo restores the previous master');
+  await tap('Save release');
+  await expectText('Save to Releases');
+  await sleep(650);
+  await shot('finish');
+  await tap('Save to Releases');
+  await expectText('Explore with Suno', 'Suno available from the finished player', 20000);
+  await sleep(1000);
+  await shot('player');
+  await tap('Explore with Suno', { exact: false });
+  await expectText('Copy prompt', 'remix prompts available');
+  await sleep(500);
+  await shot('suno');
+  await tap('Half time');
+  const prompt = () => state(() => document.querySelector('[aria-label="Remix prompt"]').value);
+  log(/half-time/.test(await prompt()) && (await prompt()).includes('92 BPM'), 'prompt follows the beat tempo and selected style');
+  await type('Remix prompt', 'Add a bass solo');
+  await tap('Extend');
+  await tap('Half time');
+  log(await prompt() === 'Add a bass solo', 'switching styles preserves the edited prompt');
+  log(!requests.length, 'no Suno requests from opening or editing a signed-out preview');
+}
+
+async function recovery() {
+  await page.goto(BASE, { waitUntil: 'networkidle2', timeout: 120000 });
+  await expectText('Catch it', 'welcome');
+  await tap('Open Library');
+  await expectText('Start your first session');
+  await captureRecovery();
+}
+
+const suite = { onboarding, song, finish, library, failures };
+const flows = { ...suite, wavfwd, recovery };
+const order = flow === 'all' ? Object.keys(suite) : flow.split(',');
 try {
   for (const name of order) {
     console.log(`\n== ${name}`);

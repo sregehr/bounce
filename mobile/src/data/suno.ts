@@ -1,5 +1,5 @@
 // Send to Suno (spike): puts a finished song into the user's Suno library, where they can cover,
-// extend or remix it. Bounce signs in to Suno with OAuth (PKCE, registering itself the first
+// extend or remix it. WAVFWD signs in to Suno with OAuth (PKCE, registering itself the first
 // time) and talks to Suno's MCP server over plain HTTP. The audio itself skips the MCP request:
 // Suno hands back a one-hour upload address and the browser sends the file straight there.
 //
@@ -47,11 +47,11 @@ const write = (k: Kept) => localStorage.setItem(KEEP, JSON.stringify(k));
 // belong to one sign-in, so they are forgotten with it.
 let opened: Promise<unknown> | null = null;
 let session: string | null = null;
-// Tokens from a sign-in that asked for less than Bounce now needs are no use: sign in again.
+// Tokens from a sign-in that asked for less than WAVFWD now needs are no use: sign in again.
 const usable = (t?: Tokens) => (t && t.scopes === SCOPES ? t : undefined);
 
 export const sunoSignedIn = () => sunoAvailable && !!usable(read().tokens);
-/** Forgets the user's Suno sign-in on this device. Also run when they sign out of Bounce. */
+/** Forgets the user's Suno sign-in on this device. Also run when they sign out of WAVFWD. */
 export const signOutOfSuno = () => {
   if (!sunoAvailable) return;
   const { clientId, redirect, scopes } = read();
@@ -73,13 +73,13 @@ const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replac
 const random = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const challenge = async (verifier: string) => b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 
-// On the live site Bounce's client id is the address of a document it publishes
-// (public/suno-client.json), so Suno's consent screen shows one Bounce with its name, icon and
+// On the live site WAVFWD's client id is the address of a document it publishes
+// (public/suno-client.json), so Suno's consent screen shows one WAVFWD with its name, icon and
 // privacy page. Keep that document's scope and redirect in step with SCOPES and RETURN_PATH.
-const SITE = 'https://bounce.stefanstudio.com';
+const SITE = 'https://wavfwd.stefanstudio.com';
 const CLIENT_DOCUMENT = `${SITE}/suno-client.json`;
 
-/** Bounce's client id with Suno: the published document on the live site; anywhere else (Suno
+/** WAVFWD's client id with Suno: the published document on the live site; anywhere else (Suno
  * cannot read a document there) registered once per site address. */
 async function clientId(): Promise<string> {
   if (window.location.origin === SITE) return CLIENT_DOCUMENT;
@@ -89,9 +89,9 @@ async function clientId(): Promise<string> {
   const response = await fetch(`${AUTH_CALLS()}/register/`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ client_name: 'Bounce', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', scope: SCOPES }),
+    body: JSON.stringify({ client_name: 'WAVFWD', redirect_uris: [redirect], grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', scope: SCOPES }),
   });
-  if (!response.ok) throw new Error(`Suno would not register Bounce (${response.status}): ${(await response.text()).slice(0, 200)}`);
+  if (!response.ok) throw new Error(`Suno would not register WAVFWD (${response.status}): ${(await response.text()).slice(0, 200)}`);
   const { client_id } = (await response.json()) as { client_id: string };
   write({ ...kept, clientId: client_id, redirect, scopes: SCOPES });
   return client_id;
@@ -161,7 +161,7 @@ async function rpc(method: string, params: unknown, retried = false): Promise<un
 }
 
 const connect = () =>
-  (opened ??= rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'Bounce', version: '1.0' } })
+  (opened ??= rpc('initialize', { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: { name: 'WAVFWD', version: '1.0' } })
     .then(() => rpc('notifications/initialized', {}))
     .catch((e) => ((opened = null), Promise.reject(e))));
 
@@ -175,7 +175,7 @@ async function tool<T>(name: string, args: Record<string, unknown>): Promise<T> 
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new Error(`Suno answered in a way Bounce did not expect: ${text.slice(0, 200)}`);
+    throw new Error(`Suno answered in a way WAVFWD did not expect: ${text.slice(0, 200)}`);
   }
 }
 

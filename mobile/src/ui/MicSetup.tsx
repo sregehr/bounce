@@ -64,7 +64,7 @@ export function MicSetup({ part }: { /** Only the microphone, or only the timing
           />
         ) : (
           <>
-            <Muted>{input.error ?? 'Connect to choose which microphone Bounce records from and to see its level.'}</Muted>
+            <Muted>{input.error ?? 'Connect to choose which microphone WAVFWD records from and to see its level.'}</Muted>
             <Btn kind="outline" label="Connect a microphone" busy={input.status === 'opening'} onPress={() => void openInput(settings.inputId, 'mic')} style={{ flex: 0 }} />
           </>
         )}
@@ -111,7 +111,7 @@ export function MicSetup({ part }: { /** Only the microphone, or only the timing
               style={{ flex: 0 }}
             />
           )}
-          <Muted size={13}>Each microphone and speaker keeps its own timing, and Bounce switches between them as you connect them.</Muted>
+          <Muted size={13}>Each microphone and speaker keeps its own timing, and WAVFWD switches between them as you connect them.</Muted>
           <Muted size={13}>{live ? 'Wearing earbuds? The mic cannot hear the clicks through them, so clap or tap along instead.' : 'The check listens for clicks, so it connects the microphone first.'}</Muted>
           {timing.measured && (
             <NavLink tone="quiet" size={14} onPress={() => (timing.set(null), setHeard(null))}>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 
 import { backupAvailable, backupNow, eraseBackup, restoreBackup, restoreCode, useBackup } from '@/data/backup';
@@ -8,8 +8,9 @@ import { storageEstimate } from '@/data/files';
 import { emptyLibrary } from '@/data/model';
 import { getLibrary, setProfile, setSettings, update, useLibrary } from '@/data/store';
 import { closeInput, stopTransport, useEngine } from '@/engine/engine';
+import { Workspace } from '@/ui/TabBar';
 import { MicSetup } from '@/ui/MicSetup';
-import { Btn, Disclosure, Eyebrow, Field, Muted, NavLink, Option, RowLink, Screen, TopBar, Txt } from '@/ui/kit';
+import { Btn, Disclosure, Eyebrow, Field, Muted, NavLink, Option, RowLink, TopBar, Txt } from '@/ui/kit';
 import { useTiming } from '@/ui/timing';
 import { useArmed, useTask } from '@/ui/hooks';
 import { C, plural } from '@/ui/theme';
@@ -41,10 +42,13 @@ export function SettingsBody() {
     restoring.run(async () => {
       setRestored(null);
       const added = await restoreBackup(entered, (left) => setRestored(left ? `Downloading: ${plural(left, 'file')} to go…` : 'Finishing…'));
-      setRestored(added ? `${plural(added, 'song')} restored. They are on Home and in the Vault.` : 'Everything in that backup is already on this device.');
+      setRestored(added ? `${plural(added, 'song')} restored. Find them in Library.` : 'Everything in that backup is already on this device.');
       setEntered('');
     });
 
+  const eraseLabel = armed
+    ? `Tap again to permanently delete every beat, take and cover here${backupAvailable ? ' and in your backup' : ''}`
+    : backupAvailable ? 'Delete everything here and in backup' : 'Delete everything on this device';
   const wipe = async () => {
     if (!armed) return arm();
     stopTransport();
@@ -79,11 +83,11 @@ export function SettingsBody() {
   return (
     <>
       {/* Which microphone records, and how far takes are moved to land on the beat. Both are set once for the device. The microphone is only opened when asked for here. */}
-      <View>
+      <View style={{ paddingVertical: 14, borderTopWidth: 1, borderColor: C.line }}>
         <View style={{ paddingBottom: 8 }}>
-          <Eyebrow>Recording</Eyebrow>
+          <Eyebrow accent>Recording</Eyebrow>
         </View>
-        <Disclosure title="Microphone" summary={input.status === 'ready' ? (input.label ?? 'Connected') : 'Not connected'} open={open === 'mic'} onToggle={() => toggle('mic')}>
+        <Disclosure title="Audio input" summary={input.status === 'ready' ? (input.label ?? 'Connected') : 'Not connected'} open={open === 'mic'} onToggle={() => toggle('mic')}>
           <View style={{ paddingTop: 4 }}>
             <MicSetup part="mic" />
           </View>
@@ -95,15 +99,15 @@ export function SettingsBody() {
         </Disclosure>
       </View>
 
-      <View>
+      <View style={{ paddingVertical: 14, borderTopWidth: 1, borderColor: C.line }}>
         <View style={{ paddingBottom: 4 }}>
-          <Eyebrow>Backup</Eyebrow>
+          <Eyebrow accent>Backup</Eyebrow>
         </View>
         {backupAvailable ? (
           <>
             <Option label="Back up my beats and takes" sub={backedUp} checked={settings.backup} onChange={(on) => (setSettings({ backup: on }), setTimeout(backupNow, 400))} minHeight={56} />
             <Muted size={13} style={{ paddingBottom: 10 }}>
-              Backup copies your library to the Bounce server. Signing in puts your account on it.
+              Backup copies your library to the WAVFWD server. Signing in puts your account on it.
             </Muted>
             <Disclosure title="Move to another device" summary="With a restore code" open={open === 'move'} onToggle={() => toggle('move')} last>
               <View style={{ gap: 10, paddingTop: 4, paddingBottom: 12 }}>
@@ -117,7 +121,7 @@ export function SettingsBody() {
                   </View>
                 ) : (
                   <NavLink size={14} onPress={() => (backupNow(), setCode(restoreCode()))}>
-                    Show this device's restore code
+                    Show this device’s restore code
                   </NavLink>
                 )}
                 <Field label="Restore code from another device" value={entered} onChangeText={setEntered} placeholder="Paste a restore code" autoCapitalize="none" autoCorrect={false} returnKeyType="done" />
@@ -135,16 +139,16 @@ export function SettingsBody() {
         )}
       </View>
 
-      <View>
+      <View style={{ paddingVertical: 14, borderTopWidth: 1, borderColor: C.line }}>
         <View style={{ paddingBottom: 8 }}>
-          <Eyebrow>This device</Eyebrow>
+          <Eyebrow accent>This device</Eyebrow>
         </View>
         <View style={{ gap: 2, paddingVertical: 10, borderTopWidth: 1, borderTopColor: C.line, borderBottomWidth: 1, borderBottomColor: C.line }}>
           <Txt size={15} w="semi">
             Storage
           </Txt>
           <Muted size={13}>
-            {plural(count, 'beat')} saved here{space ? `, using ${mb(space.used)} of about ${mb(space.quota)} this browser allows` : ''}. Clearing this browser's site data deletes them.
+            {plural(count, 'beat')} saved here{space ? `, using ${mb(space.used)} of about ${mb(space.quota)} this browser allows` : ''}. Clearing this browser’s site data deletes them.
           </Muted>
         </View>
         <RowLink title="Privacy" to="/privacy" />
@@ -152,12 +156,12 @@ export function SettingsBody() {
         {/* Destructive, so it looks it: red and set apart from the rows above, with a second tap to confirm, since nothing brings it back. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={armed ? 'Tap again to delete every beat, take and cover on this device' : 'Delete everything on this device'}
+          accessibilityLabel={eraseLabel}
           onPress={() => void wipe()}
           style={({ pressed }) => ({ marginTop: 20, minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: C.rec, backgroundColor: armed ? C.rec : 'transparent', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 10, opacity: pressed ? 0.6 : 1 })}
         >
           <Txt size={15} w="semi" color={armed ? C.text : C.recText} center>
-            {armed ? `Tap again: this deletes every beat, take and cover here${backupAvailable ? ' and in your backup' : ''}` : 'Delete everything on this device'}
+            {eraseLabel}
           </Txt>
         </Pressable>
       </View>
@@ -170,10 +174,11 @@ export default function Settings() {
   if (useWide()) return <Redirect href="/profile" />;
 
   return (
-    <Screen gap={18} padBottom={40}>
+    <Workspace><ScrollView contentContainerStyle={{padding:22,gap:18}}>
       <TopBar left="Settings" />
+      <RowLink title="Artist profile and account" to="/profile" />
 
       <SettingsBody />
-    </Screen>
+    </ScrollView></Workspace>
   );
 }

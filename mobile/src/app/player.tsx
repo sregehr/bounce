@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, View } from 'react-native';
 import { Redirect, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { sunoAvailable } from '@/data/suno';
 import { CoverImage } from '@/cover/CoverImage';
 import { useProject } from '@/data/store';
 import { spectrum, setNowPlaying } from '@/engine/engine';
@@ -33,7 +34,7 @@ const BEAT_MS = 90;
  */
 function Visualiser({ playing, tall }: { playing: boolean; tall?: boolean }) {
   const still = useReduceMotion();
-  const levels = useRef(Array.from({ length: BARS }, () => new Animated.Value(0.08))).current;
+  const [levels] = useState(() => Array.from({ length: BARS }, () => new Animated.Value(0.08)));
   useEffect(() => {
     if (still) return levels.forEach((level) => level.setValue(0.08));
     if (!playing) return;
@@ -89,8 +90,9 @@ function Player() {
   // The same close button as every sheet, in the same corner, on a disc so it reads over any cover.
   const shut = <BackButton disc label="Close the player" />;
 
+  const suno = sunoAvailable && <NavLink center size={14} to="/export?suno=preview">Explore with Suno ↗</NavLink>;
   const again = now.canRecord && (
-          <NavLink center size={14} onPress={now.again}>
+          <NavLink tone="quiet" center size={14} onPress={now.again}>
             {now.againLabel}
           </NavLink>
   );
@@ -128,7 +130,7 @@ function Player() {
           {hasLyrics ? (
             <View style={{ flex: 1, minHeight: 0, gap: 8 }}>
               <Eyebrow>Lyrics</Eyebrow>
-              {/* Lyrics are written on the Song tab; a finished song shows the ones it was saved with. */}
+              {/* Lyrics are written on the Takes tab; a finished song shows the ones it was saved with. */}
               <ScrollView accessibilityLabel="Lyrics" style={{ flex: 1, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 16 }} contentContainerStyle={{ padding: 16 }}>
                 <Txt size={17} lh={1.6}>
                   {project.lyrics.trim()}
@@ -141,9 +143,9 @@ function Player() {
 
           <View style={[s.row, { gap: 10 }]}>
             <Btn kind="outline" label="Snippet" to="/snippet" style={{ flex: 1, borderRadius: 14 }} />
-            <Btn kind="outline" label="Share" to="/export" style={{ flex: 1, borderRadius: 14 }} />
+            <Btn label="Share" to="/export" style={{ flex: 1, borderRadius: 14 }} />
           </View>
-          {again}
+          <View style={[s.row, { justifyContent: 'space-evenly', flexWrap: 'wrap', gap: 12 }]}>{again}{suno}</View>
         </View>
       </View>
     );
@@ -178,7 +180,7 @@ function Player() {
         </View>
 
         {lyrics && hasLyrics ? (
-          // Lyrics are written on the Song tab; a finished song shows the ones it was saved with.
+          // Lyrics are written on the Takes tab; a finished song shows the ones it was saved with.
           <ScrollView accessibilityLabel="Lyrics" style={{ minHeight: 132, maxHeight: 132, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 14 }} contentContainerStyle={{ padding: 14 }}>
             <Txt size={15} lh={1.4}>
               {project.lyrics.trim()}
@@ -195,9 +197,9 @@ function Player() {
           <Btn kind="outline" label="Snippet" to="/snippet" style={{ flex: 1, borderRadius: 14, minHeight: 48 }} />
           {hasLyrics && <Btn kind="outline" label={lyrics ? 'Hide lyrics' : 'Lyrics'} onPress={() => setLyrics(!lyrics)} style={{ flex: 1, borderRadius: 14, minHeight: 48 }} />}
           {/* Sharing opens the choices first (loudness, format, stems), then the share sheet or a saved file. */}
-          <Btn kind="outline" label="Share" to="/export" style={{ flex: 1, borderRadius: 14, minHeight: 48 }} />
+          <Btn label="Share" to="/export" style={{ flex: 1, borderRadius: 14, minHeight: 48 }} />
         </View>
-        {again}
+        <View style={[s.row, { justifyContent: 'space-evenly', flexWrap: 'wrap', gap: 12 }]}>{again}{suno}</View>
       </View>
     </View>
   );

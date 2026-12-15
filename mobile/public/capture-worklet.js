@@ -4,9 +4,11 @@
 const BLOCK = 2048
 
 class CaptureProcessor extends AudioWorkletProcessor {
-  constructor() {
+  constructor(options) {
     super()
     this.pair = 0
+    // A sampler can intentionally pan fully left. Only infer mono on mic inputs.
+    this.detectMono = !options?.processorOptions?.gear
     // Phone microphones are mono but some browsers present them as a stereo input whose
     // right side is digital silence. When that is what arrives, the left side is used for both.
     this.mono = false
@@ -41,7 +43,7 @@ class CaptureProcessor extends AudioWorkletProcessor {
     const li = Math.min(this.pair * 2, channels - 1)
     const left = input[li]
     let right = input[Math.min(li + 1, channels - 1)]
-    if (channels === 2) {
+    if (this.detectMono && channels === 2) {
       let lp = 0
       let rp = 0
       for (let i = 0; i < frames; i++) {

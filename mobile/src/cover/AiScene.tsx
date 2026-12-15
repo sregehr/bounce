@@ -1,5 +1,5 @@
 // A cover scene made from a description. The picture is painted by an image model on the
-// Bounce server; by default only the words are sent, and the artist is placed on the result
+// WAVFWD server; by default only the words are sent, and the artist is placed on the result
 // here on the device. Sending the photo so the artist is redrawn into the scene is a choice.
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -59,7 +59,7 @@ export function AiScene({ photoKey, cutoutKey, who, disabled, made, onMade, onCl
     });
 
   return (
-    <Card style={{ padding: 16, gap: 10, borderColor: 'rgba(255,176,32,0.5)', backgroundColor: 'rgba(255,176,32,0.06)' }}>
+    <Card style={{ padding: 16, gap: 10, borderColor: 'rgba(223,255,34,0.5)', backgroundColor: 'rgba(223,255,34,0.06)' }}>
       <View style={[s.row, s.between]}>
         <View style={[s.row, { gap: 8 }]}>
           <Sparkle />

@@ -16,9 +16,9 @@ export const WIDE_MAX = 1440;
  * A phone, a tablet held upright, and a narrow Split View keep the single column; see `useRoomy`.
  */
 export function useWide() {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   const narrow = useContext(Narrow);
-  return !narrow && width >= 1000 && width > height;
+  return !narrow && width >= 960;
 }
 
 /**
@@ -37,19 +37,19 @@ export function Columns({ left, right, side, gap = 40, inner = 16, style }: { le
 /** From this width up, the single column stops being a phone's: a tablet held upright, or sharing the screen. */
 const ROOMY_FROM = 600;
 /** The widest the single column of content grows; a line of text much longer than this is hard to read. */
-export const READ_WIDTH = 640;
+export const READ_WIDTH = 840;
 
 /**
  * The measurements of the floating bottom bar. A tablet is held further from the eye and has the
- * room, so its bar is a size up from the phone's: taller, with larger icons, labels and mic.
- * `max` is the widest the capsule grows, so its tabs stay within reach of each other, and `room`
+ * room, so its bar is a size up from the phone's: taller, with larger icons and labels.
+ * `max` is the widest the bar grows, so its tabs stay within reach of each other, and `room`
  * is what the bar takes up with the gap around it, not counting the home-indicator inset below.
  */
 export function useBar() {
   const { width } = useWindowDimensions();
   return width >= ROOMY_FROM
-    ? { height: 76, mic: 76, glyph: 31, label: 12.5, max: 620, lift: 18, room: 100 }
-    : { height: 64, mic: 64, glyph: 26, label: 10.5, max: 520, lift: 12, room: 84 };
+    ? { height: 68, glyph: 24, label: 14, max: 500, lift: 14, room: 0 }
+    : { height: 64, glyph: 22, label: 13, max: 500, lift: 10, room: 0 };
 }
 
 /**

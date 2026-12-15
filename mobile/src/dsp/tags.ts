@@ -58,7 +58,7 @@ export function m4aTags(tags: Tags): Uint8Array | null {
     ...(tags.cover ? [box('covr', data(tags.cover.type === 'image/png' ? 14 : 13, tags.cover.data))] : []),
   ];
   if (items.length === 0) return null;
-  items.push(...named('©too', 'Bounce'));
+  items.push(...named('©too', 'WAVFWD'));
   const handler = box('hdlr', u32(0), u32(0), ascii('mdir'), ascii('appl'), u32(0), u32(0), [0]);
   return box('udta', box('meta', u32(0), handler, box('ilst', ...items)));
 }
@@ -78,7 +78,7 @@ export function wavTags(tags: Tags): Uint8Array | null {
   const comment = [said(tags.producer) ? `Produced by ${said(tags.producer)}.` : '', said(tags.writer) ? `Written by ${said(tags.writer)}.` : '', said(tags.comment)].filter(Boolean).join(' ');
   const fields = [...field('INAM', tags.title), ...field('IART', tags.artist), ...field('ICMT', comment), ...field('ICRD', tags.year ? String(tags.year) : undefined)];
   if (fields.length === 0) return null;
-  const body = join([ascii('INFO'), ...fields, ...field('ISFT', 'Bounce')]);
+  const body = join([ascii('INFO'), ...fields, ...field('ISFT', 'WAVFWD')]);
   return join([ascii('LIST'), le32(body.length), body]);
 }
 

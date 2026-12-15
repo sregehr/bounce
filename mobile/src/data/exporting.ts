@@ -13,7 +13,7 @@ import { dropStages, getMix, keepOnlyMix } from './studio';
 export const LOUDNESS: Record<ExportChoice['loudness'], number | undefined> = { streaming: -14, loud: -9, mastered: undefined };
 
 /** A name that is safe as a file name on every system. */
-export const fileBase = (name: string) => name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Bounce';
+export const fileBase = (name: string) => name.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim() || 'WAVFWD';
 
 /** The longest side of the cover kept inside a file: enough for a player's artwork without weighing on a small file. */
 const COVER_SIDE = 1000;

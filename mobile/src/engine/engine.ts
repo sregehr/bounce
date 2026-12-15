@@ -1,3 +1,4 @@
+import type { GearChannel } from './gear';
 // The phone build's engine goes here: the same functions as engine.web.ts, backed by the
 // native audio module. Until that is wired up, these stand-ins keep the app compiling.
 import type { LatencyResult } from '@/dsp/latency';
@@ -19,7 +20,10 @@ export const inputAllowed = async () => false;
 export const openInput = async (_deviceId?: string | null, _prefer?: 'gear' | 'mic') => {};
 export const takeSalvaged = (): Captured | null => null;
 export const closeInput = (_quiet?: boolean) => {};
+export const setGearChannel = (_channel: GearChannel) => {};
 export const setPair = (_pair: number) => {};
+export const startHistory = () => {};
+export const keepHistory = (_seconds: number): Captured | null => null;
 export const armCapture = () => {};
 export const startCaptureNow = () => {};
 export const stopCapture = (): Captured | null => null;
@@ -28,6 +32,7 @@ export const play = (_id: string, _options: PlayOptions): Promise<void> => missi
 export const pause = () => {};
 export const resume = async () => {};
 export const toggle = () => {};
+export const practiceRange = (_id:string, _range?:[number,number]) => {};
 export const seek = (_seconds: number) => {};
 export const setSide = (_side: 'a' | 'b') => {};
 export const stopTransport = () => {};

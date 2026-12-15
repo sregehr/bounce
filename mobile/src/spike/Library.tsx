@@ -5,7 +5,7 @@ import { useMutation, useQuery } from 'convex/react';
 import { api } from '../../convex/_generated/api';
 import type { Recording } from '../../modules/bounce-audio';
 
-const C = { surface: '#1c1c1c', border: '#333333', dim: '#3a3a3a', text: '#f2f0ea', muted: '#a8a6a0', accent: '#ffb020', rec: '#ff4b3e', bg: '#121212' };
+const C = { surface: '#151717', border: '#353939', dim: '#3a3a3a', text: '#fafbf9', muted: '#b3b7b6', accent: '#dfff22', rec: '#ff382e', bg: '#090a0a' };
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 

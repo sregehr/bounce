@@ -54,7 +54,7 @@ const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
  */
 export function Collapse({ open, children }: { open: boolean; children: ReactNode }) {
   const still = useReduceMotion();
-  const at = useRef(new Animated.Value(open ? 1 : 0)).current;
+  const [at] = useState(() => new Animated.Value(open ? 1 : 0));
   // Whether the content is in the tree, and whether it has finished opening (then it sizes itself again).
   const [mounted, setMounted] = useState(open);
   const [settled, setSettled] = useState(open);
@@ -65,6 +65,8 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
     if (first.current) return void (first.current = false);
     if (still) {
       at.setValue(open ? 1 : 0);
+      // Sync visibility immediately when an OS motion preference cancels the animation.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setMounted(open);
       setSettled(open);
       return;
@@ -103,7 +105,7 @@ export function Collapse({ open, children }: { open: boolean; children: ReactNod
  */
 export function Pop({ children, from = 'top right', style }: { children: ReactNode; from?: 'top right' | 'top left' | 'bottom right' | 'bottom left' | 'bottom'; style?: StyleProp<ViewStyle> }) {
   const still = useReduceMotion();
-  const at = useRef(new Animated.Value(0)).current;
+  const [at] = useState(() => new Animated.Value(0));
   useEffect(() => {
     Animated.timing(at, { toValue: 1, duration: still ? 90 : 160, easing: EASE, useNativeDriver: NATIVE }).start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,7 +120,7 @@ export function Pop({ children, from = 'top right', style }: { children: ReactNo
  */
 export function useGlide(on: boolean, duration = 180) {
   const still = useReduceMotion();
-  const at = useRef(new Animated.Value(on ? 1 : 0)).current;
+  const [at] = useState(() => new Animated.Value(on ? 1 : 0));
   useEffect(() => {
     if (still) return void at.setValue(on ? 1 : 0);
     const run = Animated.timing(at, { toValue: on ? 1 : 0, duration, easing: EASE, useNativeDriver: NATIVE });
@@ -135,7 +137,7 @@ export function useGlide(on: boolean, duration = 180) {
  */
 export function Halo({ on, size, color }: { on: boolean; size: number; color: string }) {
   const still = useReduceMotion();
-  const at = useRef(new Animated.Value(0)).current;
+  const [at] = useState(() => new Animated.Value(0));
   useEffect(() => {
     if (!on || still) return void at.setValue(0);
     const loop = Animated.loop(Animated.timing(at, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE }));

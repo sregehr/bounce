@@ -4,23 +4,30 @@
     <meta charset="utf-8" />
     <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
-    <title>%WEB_TITLE%</title>
-    <!-- Added to a phone's home screen, Bounce opens full screen under its own icon and name. -->
+    <title>WAVFWD</title>
+    <!-- Added to a phone's home screen, WAVFWD opens full screen under its own icon and name. -->
     <link rel="manifest" href="/manifest.json" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#121212" />
+    <meta name="theme-color" content="#090a0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-    <meta name="apple-mobile-web-app-title" content="Bounce" />
+    <meta name="apple-mobile-web-app-title" content="WAVFWD" />
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
+      :focus-visible { outline: 2px solid #dfff22; outline-offset: 2px; }
+      ::selection { background: #dfff22; color: #090a0a; }
+      @media (prefers-reduced-motion: no-preference) {
+        [role="button"], [role="tab"], [role="link"] {
+          transition: background-color .14s, color .14s, transform .14s, border-color .14s, opacity .14s;
+        }
+      }
       /* These styles make the body full-height */
       html,
       body {
         height: 100%;
         /* The app's own background, so nothing flashes white while it loads. */
-        background-color: #121212;
+        background-color: #090a0a;
       }
       /* These styles disable body scrolling if you are using <ScrollView> */
       body {

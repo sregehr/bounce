@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { usePathname } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -19,10 +19,14 @@ const line = { stroke: C.accent, strokeWidth: 2, strokeLinecap: 'round', strokeL
  */
 export function SongSwitcher({ library, beat, left, onPick, onHome }: { library: Library; beat: Project; left: number; onPick: (id: string) => void; onHome: () => void }) {
   const path = usePathname();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [open, setOpen] = useState(false);
   // Going anywhere closes it.
-  useEffect(() => setOpen(false), [path]);
+  const [lastPath, remember] = useState(path);
+  if (lastPath !== path) {
+    remember(path);
+    setOpen(false);
+  }
 
   // The beats still being worked on, with the one in view among them even when it is done.
   const active = activeBeats(library.projects);
@@ -44,7 +48,7 @@ export function SongSwitcher({ library, beat, left, onPick, onHome }: { library:
           <Circle cx={16} cy={15.5} r={2.5} {...line} />
         </Svg>
         <Txt size={15} w="semi" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {beat.name}
+          {width < 370 ? 'Beats' : 'Switch beat'}
         </Txt>
         <Txt size={11} color={C.muted}>
           {open ? '▴' : '▾'}
@@ -55,7 +59,7 @@ export function SongSwitcher({ library, beat, left, onPick, onHome }: { library:
           {/* A tap anywhere else puts the list away. */}
           <Pressable accessibilityLabel="Close the song list" onPress={() => setOpen(false)} style={{ position: 'absolute', top: -200, left: -40, width: 4000, height: height + 400 }} />
           <Pop from="top left" style={{ position: 'absolute', top: TOP_NAV_HEIGHT - 2, left }}>
-            <View accessibilityRole="menu" style={{ width: 290, maxWidth: '100%', borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingVertical: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.55)' }}>
+            <View accessibilityRole="menu" style={{ width: Math.min(290, width - left - 16), maxWidth: '100%', borderRadius: 16, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingVertical: 6, boxShadow: '0 12px 32px rgba(0,0,0,0.55)' }}>
               <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 }}>
                 <Eyebrow>Working on</Eyebrow>
               </View>

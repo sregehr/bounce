@@ -18,7 +18,7 @@ type Tab = 'Vocal' | 'Beat' | 'Master';
 type Section = 'space' | 'eq' | 'comp' | 'deess' | 'lim' | '';
 const KEY = { Vocal: 'vocal', Beat: 'beat', Master: 'master' } as const;
 // The tab and section last open, and the song and take they were open for: a new take opens on Vocal.
-let left: { id: string; tab: Tab; open: Section } | null = null;
+const lastPanel = new Map<string,{ id: string; tab: Tab; open: Section }>();
 
 const hz = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1).replace(/\.0$/, '')} kHz` : `${Math.round(v)} Hz`);
 // Frequency sliders move evenly by pitch: 20 Hz at one end, 20 kHz at the other.
@@ -108,7 +108,7 @@ function Curve({ bands, selected, height = 92, onSelect, onMove, onDone }: { ban
                 onFocus: () => onSelect(i),
                 onKeyDown: (e: { key: string; preventDefault: () => void }) => {
                   const move = ({ ArrowUp: { gain: 1 }, ArrowDown: { gain: -1 }, ArrowRight: { freq: 1 }, ArrowLeft: { freq: -1 } } as const)[e.key as 'ArrowUp'];
-                  if (move) (e.preventDefault(), nudge(i, move));
+                  if (move) { e.preventDefault(); nudge(i, move); }
                 },
               }
             : {}) as object)}
@@ -162,15 +162,15 @@ export function ChainEditor({ project, song }: { project: Project; song: Pick<Re
   const wide = useWide();
   const take = activeTake(project);
   // With no vocal on it the beat is the whole track, so the master is the one place it is shaped: a Beat tab beside it would be the same audio twice.
-  const tabs: Tab[] = take ? ['Vocal', 'Beat', 'Master'] : ['Master'];
+  const tabs: Tab[] = take ? project.beat.voiceOnly ? ['Vocal','Master'] : ['Vocal', 'Beat', 'Master'] : ['Master'];
   // Which tab and section were open is kept past leaving the page, so Mix comes back as it was left.
   const leftFor = `${project.id}:${take?.id ?? ''}`;
-  const kept = left?.id === leftFor ? left : null;
+  const kept = lastPanel.get(leftFor);
   const [tab, setTab] = useState<Tab>(kept && tabs.includes(kept.tab) ? kept.tab : tabs[0]);
   // Every section starts closed on a phone, so a tab opens on its sound and level.
   const [open, setOpen] = useState<Section>(kept?.open ?? '');
   // Kept when it is changed, not on every draw: a Mix page still alive underneath must not write its own over it.
-  const keep = (next: { tab?: Tab; open?: Section }) => void (left = { id: leftFor, tab, open, ...next });
+  const keep = (next: { tab?: Tab; open?: Section }) => void lastPanel.set(leftFor, { id: leftFor, tab, open, ...next });
   const [band, setBand] = useState(1);
   // Values being dragged: applied to the sound when the slider is let go.
   const [draft, setDraft] = useState<Chain | null>(null);

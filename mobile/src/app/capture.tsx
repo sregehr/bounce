@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
-import { Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { Import, Mic } from 'lucide-react-native';
+import { Action } from '@/ui/Actions';
+import { View } from 'react-native';
+import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 
-import { gearName } from '@/data/labels';
+import { importBeat } from '@/data/beats';
+import { useOnScreen, useTask } from '@/ui/hooks';
+import { GearConnect } from '@/ui/GearConnect';
 import { setSettings, useLibrary } from '@/data/store';
 import { closeInput, inputAllowed, openInput, setPair, useEngine, wake } from '@/engine/engine';
 import { Btn, Card, Eyebrow, Muted, Screen, TopBar, Txt, s } from '@/ui/kit';
@@ -12,22 +15,49 @@ import { useWide } from '@/ui/wide';
 
 export default function Capture() {
   const input = useEngine((e) => e.input);
-  const inputId = useLibrary((l) => l.settings.beatInputId);
+  const voice = !!useLocalSearchParams<{ voice?: string }>().voice;
+  const inputId = useLibrary((l) => (voice ? l.settings.inputId : l.settings.beatInputId));
+  const prefer = voice ? 'mic' : 'gear';
   const live = input.status === 'ready';
   const wide = useWide();
+  const navigation = useNavigation();
+  const task = useTask();
 
-  useEffect(() => {
+  useOnScreen(() => {
     // Only connect on arrival when it will not throw a permission prompt at the user.
-    void inputAllowed().then((ok) => void (ok && openInput(inputId)));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!live && !input.error) void inputAllowed().then((ok) => void (ok && navigation.isFocused() && openInput(inputId, prefer)));
+  });
 
   const pick = (deviceId: string) => {
-    setSettings({ beatInputId: deviceId });
-    void openInput(deviceId);
+    setSettings(voice ? { inputId: deviceId } : { beatInputId: deviceId });
+    void openInput(deviceId, prefer);
   };
 
-  const title = <TopBar back={{ to: '/', onPress: () => closeInput() }} left="Capture a beat" />;
+  // Imports work even if the mic is unavailable or permission was declined.
+  const file = (
+    <Action
+      variant="outline"
+      icon={Import}
+      label={task.busy ? 'Opening…' : voice ? 'Import backing track' : 'Import file'}
+      disabled={task.busy}
+      onPress={() =>
+        task.run(async () => {
+          const project = await importBeat();
+          if (project && navigation.isFocused()) router.replace(voice ? '/vocals' : '/song');
+        })
+      }
+    />
+  );
+  if (!voice)
+    return <GearConnect input={input} file={file} busy={task.busy} error={task.error} connect={() => void openInput(inputId, 'gear')} pick={pick} />;
+
+  const title = (
+    <View style={{ gap: 12 }}>
+      <TopBar back={{ to: '/', onPress: closeInput }} left="Record vocals" right={wide ? file : undefined} />
+      {!wide && file}
+      {task.error && <Txt color={C.recText}>{task.error}</Txt>}
+    </View>
+  );
 
   const state = (
     <>
@@ -40,45 +70,41 @@ export default function Capture() {
       ) : (
         <>
           <Txt size={30} w="display">
-            Plug in your gear
+            Sing it live
           </Txt>
-          <Muted>{input.error ?? 'Connect your MPC, sampler or audio interface by USB, then allow audio input when the browser asks.'}</Muted>
-          <Btn label={input.status === 'opening' ? 'Connecting…' : input.error ? 'Try again' : 'Connect'} busy={input.status === 'opening'} onPress={() => void openInput(inputId)} />
+          <Muted>{input.error ?? 'Choose your microphone. Recording starts only when you press Record vocals.'}</Muted>
+          <Btn
+            label={input.status === 'opening' ? 'Connecting…' : input.error ? 'Try again' : 'Connect'}
+            busy={input.status === 'opening'}
+            onPress={() => void openInput(inputId, prefer)}
+          />
         </>
       )}
     </>
   );
 
-  // The wide layout has room for a bigger button.
-  const size = wide ? 220 : 148;
   const arm = (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Arm recording"
-        accessibilityState={{ disabled: !live }}
-        disabled={!live}
+    <View style={{ width: '100%', maxWidth: 440, gap: 14 }}>
+      <Txt size={wide ? 38 : 30} w="heavy" ls={-0.05}>
+        Voice alone
+      </Txt>
+      <Muted size={16}>Record a vocal take with no backing track.</Muted>
+      <Action
+        variant="primary"
+        icon={Mic}
+        label="Record vocals"
+        disabled={!live || task.busy}
         onPress={() => {
           wake();
-          router.push('/record');
+          router.push('/record?voice=1');
         }}
-        style={({ pressed }) => ({ padding: wide ? 14 : 10, borderRadius: wide ? 140 : 100, backgroundColor: C.recHalo, opacity: live ? (pressed ? 0.85 : 1) : 0.35 })}
-      >
-        <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.rec, alignItems: 'center', justifyContent: 'center' }}>
-          <Txt size={wide ? 32 : 22} w="display" ls={0} color={C.bg}>
-            Arm
-          </Txt>
-        </View>
-      </Pressable>
-      <Muted size={wide ? 17 : 15} center style={{ maxWidth: wide ? 340 : 260 }}>
-        Arm, then press play on {gearName(live ? input.label : null)}. Recording starts when the beat does.
-      </Muted>
-    </>
+      />
+    </View>
   );
 
   const note = (
     <Muted size={13} center={!wide}>
-      Silence at the start and end is trimmed after capture.{live ? '' : ' No USB audio on your machine? Run its line out into any audio interface.'}
+      Silence at the start and end is trimmed after capture.
     </Muted>
   );
 
@@ -88,7 +114,7 @@ export default function Capture() {
       <Screen gap={24}>
         {title}
         <View style={{ flex: 1, flexDirection: 'row', gap: 40 }}>
-          <Card style={{ width: 460, padding: 28, borderRadius: 24, gap: 22 }}>
+          <Card style={{ flex: 1, padding: 24, gap: 22 }}>
             {state}
             <View style={{ flexGrow: 1, justifyContent: 'flex-end' }}>{note}</View>
           </Card>
@@ -101,7 +127,7 @@ export default function Capture() {
     <Screen gap={24} padBottom={32}>
       {title}
 
-      <Card>{state}</Card>
+      <Card style={{ borderColor: live ? C.accent : C.border }}>{state}</Card>
 
       <View style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 20 }}>{arm}</View>
 

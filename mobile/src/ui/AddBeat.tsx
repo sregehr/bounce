@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -7,6 +7,7 @@ import { importAudio, importBeat } from '@/data/beats';
 
 import { useTask } from './hooks';
 import { Btn, Eyebrow, Muted, NavLink, Screen, Txt, go, s, type Nav } from './kit';
+import { Sleeve } from './Logo';
 import { C } from './theme';
 import { useWide } from './wide';
 
@@ -34,7 +35,7 @@ function Create({ icon, label, name, busy, disabled, ...nav }: Nav & { icon: key
       accessibilityState={{ disabled: !!off, busy: !!busy }}
       disabled={off}
       onPress={() => go(nav)}
-      style={({ pressed }) => ({ flex: 1, minHeight: 84, borderRadius: 18, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6, opacity: off ? 0.4 : pressed ? 0.8 : 1 })}
+      style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => ({ flex: 1, minHeight: 94, borderRadius: 14, borderWidth: 1, transform: [{ scale: pressed ? 0.96 : 1 }], borderColor: pressed || hovered ? C.accent : C.border, backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 6, opacity: off ? 0.4 : pressed ? 0.8 : 1 })}
     >
       {busy ? (
         <ActivityIndicator color={C.text} style={{ height: 24 }} />
@@ -55,9 +56,9 @@ function Create({ icon, label, name, busy, disabled, ...nav }: Nav & { icon: key
  * picked. This is how a beat comes across from Files in Split View on a tablet. The native app
  * has no drop target yet.
  */
-function useFileDrop(onFile: (file: File) => void) {
+export function useFileDrop(onFile: (file: File) => void) {
   const latest = useRef(onFile);
-  latest.current = onFile;
+  useLayoutEffect(() => { latest.current = onFile; });
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
     const over = (e: DragEvent) => {
@@ -131,6 +132,7 @@ export function NoSong({ title, about }: { title: string; about: string }) {
         <Muted size={15}>{about}</Muted>
       </View>
       <AddBeat />
+      <View style={{ alignItems: 'center', marginTop: 24 }}><Sleeve width={260} /></View>
     </Screen>
   );
 }

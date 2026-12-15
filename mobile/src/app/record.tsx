@@ -1,21 +1,23 @@
 import { whyNotSaved } from '@/data/saveError';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
-import { Redirect, router } from 'expo-router';
+import { View, useWindowDimensions } from 'react-native';
+import { Mic } from 'lucide-react-native';
+import { Action } from '@/ui/Actions';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
 import { saveFiles } from '@/data/files';
 import { gearName } from '@/data/labels';
 import { nextBeatName } from '@/data/store';
-import { addBeat, TooShort } from '@/data/studio';
+import { addBeat, addVoice, TooShort } from '@/data/studio';
 import { toDb } from '@/dsp/core';
 import { encodeWav } from '@/dsp/wav';
-import { armCapture, cancelCapture, startCaptureNow, stopCapture, takeSalvaged, useEngine } from '@/engine/engine';
+import { armCapture, cancelCapture, closeInput, startCaptureNow, stopCapture, takeSalvaged, useEngine } from '@/engine/engine';
 import type { Captured } from '@/engine/types';
-import { Bars, Card, Chip, Eyebrow, Pulse, Foot, Meter, Muted, NavLink, Screen, StopButton, Txt, s, type Bar } from '@/ui/kit';
+import { Bars, Btn, Card, Eyebrow, Pulse, Foot, Meter, Muted, NavLink, Screen, StopButton, Txt, s, type Bar } from '@/ui/kit';
 import { success, thump } from '@/ui/haptics';
-import { useOnScreen, useRecordingGuard } from '@/ui/hooks';
+import { useArmed, useOnScreen, useRecordingGuard } from '@/ui/hooks';
 import { BackButton } from '@/ui/nav';
-import { C, clock, db, meterPct, rateLabel } from '@/ui/theme';
+import { C, clock, db, meterPct, rateLabel, timecode } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 
 const BAR_COUNT = 68;
@@ -25,12 +27,16 @@ const BAR_COUNT_WIDE = 136;
 const MAX_SECONDS = 12 * 60;
 
 export default function Record() {
+  const { voice, now } = useLocalSearchParams<{voice?: string; now?: string}>();
+  const back = voice ? '/capture?voice=1' : '/capture';
   const input = useEngine((e) => e.input);
   const cap = useEngine((e) => e.capture);
+  const addVocals = useRef(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // A capture that could not be written to storage. It stays here until it is saved, exported or dropped.
   const [failed, setFailed] = useState<Captured | null>(null);
+  const [armed, armDiscard, disarm] = useArmed(5000);
   const recording = cap.status === 'recording';
   useRecordingGuard(recording || saving || !!failed);
   // The capture starting by itself at the first sound, and stopping, can each be felt. Arriving on the screen is neither.
@@ -40,26 +46,36 @@ export default function Record() {
     wasRecording.current = recording;
   }, [recording]);
   const wide = useWide();
+  const { height } = useWindowDimensions();
+  const short = !wide && height < 770;
 
   useOnScreen(() => {
     armCapture();
+    if (voice || now) startCaptureNow();
     // Leaving without pressing stop abandons the take.
     return cancelCapture;
   });
 
   const save = async (captured: Captured, cutShort = false) => {
+    disarm();
     setSaving(true);
     setNotice(null);
     try {
-      await addBeat({ channels: captured.channels, sampleRate: captured.sampleRate }, { source: 'capture', label: captured.label, name: nextBeatName(), clipped: captured.clipped });
+      if (voice) await addVoice(captured, captured.label, nextBeatName().replace('Untitled beat', 'Voice memo'), captured.clipped);
+      else await addBeat({ channels: captured.channels, sampleRate: captured.sampleRate }, { source: 'capture', label: captured.label, name: nextBeatName(), clipped: captured.clipped });
       success();
-      // A new beat opens on its Song page.
-      router.replace('/song');
+      // Only hand off after the beat is stored. Release the sampler so the
+      // vocal screen can open the preferred mic, even after a save retry.
+      if (addVocals.current && !voice) {
+        closeInput();
+        router.replace('/vocals');
+      } else router.replace('/song');
     } catch (e) {
       setSaving(false);
       if (e instanceof TooShort) {
+        addVocals.current = false;
         setNotice(e.message);
-        if (cutShort) router.replace('/capture');
+        if (cutShort) router.replace(back);
         else armCapture();
         return;
       }
@@ -72,20 +88,26 @@ export default function Record() {
   const retry = () => failed && !saving && void save(failed);
   const saveAsFile = async () => {
     if (!failed || saving) return;
+    disarm();
     const name = await saveFiles([{ name: `${nextBeatName()}.wav`, data: encodeWav(failed.channels, failed.sampleRate, 24), type: 'audio/wav' }]).catch(() => '');
-    setNotice(name ? `Saved to your downloads as ${name}. Add it from Home with "Import a file" once there is space.` : 'This device could not save the file either. Free some space, then try again.');
+    setNotice(name ? `Saved to your downloads as ${name}. Add it from Library with “Import file” once there is space.` : 'This device could not save the file either. Free some space, then try again.');
   };
   const discard = () => {
+    if (!armed) return armDiscard();
+    disarm();
     setFailed(null);
     setNotice(null);
+    addVocals.current = false;
     if (input.status === 'ready') armCapture();
-    else router.replace('/capture');
+    else router.replace(back);
   };
 
   // If the cable comes out mid-capture, keep what was recorded up to that point.
   useEffect(() => {
     if (input.status === 'ready' || saving || failed) return;
     const captured = takeSalvaged();
+    // The engine transfers ownership of the stopped buffer once, on this event.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (captured) void save(captured, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [input.status]);
@@ -94,20 +116,24 @@ export default function Record() {
   const full = recording && !saving && cap.elapsed >= MAX_SECONDS;
   useEffect(() => {
     const captured = full ? stopCapture() : null;
+    // The engine transfers ownership of the stopped buffer once, on this event.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (captured) void save(captured);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [full]);
 
-  if (input.status !== 'ready' && !saving && !failed) return <Redirect href="/capture" />;
+  if (input.status !== 'ready' && !saving && !failed) return <Redirect href={back} />;
 
   const count = wide ? BAR_COUNT_WIDE : BAR_COUNT;
   const recent = cap.wave.slice(-count);
-  const bars: Bar[] = Array.from({ length: count }, (_, i) => (i < recent.length ? { h: Math.round(8 + Math.sqrt(recent[i]) * (wide ? 134 : 104)), c: C.text } : { h: 4, c: C.dim }));
+  const bars: Bar[] = Array.from({ length: count }, (_, i) => (i < recent.length ? { h: Math.round(8 + Math.sqrt(recent[i]) * (wide ? 134 : short ? 60 : 104)), c: C.accent } : { h: 4, c: C.dim }));
 
-  const finish = async () => {
+  const finish = async (vocals = false) => {
+    if (saving) return;
+    addVocals.current = vocals;
     const captured = stopCapture();
     if (!captured) {
-      router.replace('/capture');
+      router.replace(back);
       return;
     }
     await save(captured);
@@ -117,10 +143,10 @@ export default function Record() {
     <View style={s.topbar}>
       <View style={[s.row, { gap: 10 }]}>
         {/* Back is there while it is only armed. Once sound is being captured the way out is the stop button, which keeps it. */}
-        {!recording && !saving && !failed && <BackButton to="/capture" style={{ marginRight: -6 }} />}
-        <Pulse size={10} color={recording ? C.rec : C.accent} on={recording && !saving} />
-        <Eyebrow size={13} color={recording ? C.recText : C.accent}>
-          {saving ? 'Saving' : recording ? 'Recording' : 'Armed'}
+        {!recording && !saving && !failed && <BackButton to={back} style={{ marginRight: -6 }} />}
+        <Pulse size={10} color={recording || failed ? C.rec : C.accent} on={recording && !saving} />
+        <Eyebrow size={13} color={recording || failed ? C.recText : C.accent}>
+          {saving ? 'Saving' : failed ? 'Not saved' : recording ? 'Recording' : 'Armed'}
         </Eyebrow>
       </View>
       <Txt size={13} color={C.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -130,11 +156,11 @@ export default function Record() {
   );
 
   const time = (
-    <View style={{ alignItems: 'center', gap: 6, paddingTop: wide ? 0 : 24 }}>
-      <Txt size={wide ? 160 : 84} w="display" ls={-0.03} lh={1} style={{ fontVariant: ['tabular-nums'] }}>
-        {clock(cap.elapsed)}
+    <View style={{ alignItems: 'center', gap: 6, paddingTop: wide || short ? 0 : 12 }}>
+      <Txt size={failed ? (wide ? 84 : 46) : wide ? 136 : 60} w="clock" ls={-0.03} lh={1} style={{ fontVariant: ['tabular-nums'] }}>
+        {timecode(failed ? failed.channels[0].length / failed.sampleRate : cap.elapsed)}
       </Txt>
-      <Muted size={wide ? 16 : 14}>{saving ? 'Trimming silence and finding the tempo' : failed ? `${clock(failed.channels[0].length / failed.sampleRate)} captured, not saved yet` : recording ? 'Started automatically at first sound' : `Press play on ${gearName(input.label)} to start`}</Muted>
+      <Muted size={wide ? 16 : 14}>{saving ? (voice ? 'Saving vocal' : 'Trimming silence and finding the tempo') : failed ? `${clock(failed.channels[0].length / failed.sampleRate)} captured, not saved yet` : recording ? `${clock(MAX_SECONDS - cap.elapsed)} remaining` : `Press play on ${gearName(input.label)} to start`}</Muted>
       {notice && !recording && (
         <View accessibilityRole="alert">
           <Txt size={14} color={C.recText} center>
@@ -142,18 +168,34 @@ export default function Record() {
           </Txt>
         </View>
       )}
-      {failed && !saving && (
-        <View style={[s.row, { gap: 8, flexWrap: 'wrap', justifyContent: 'center', paddingTop: 6 }]}>
-          <Chip label="Try again" on onPress={retry} style={{ paddingHorizontal: 16 }} />
-          <Chip label="Save as a file" onPress={() => void saveAsFile()} style={{ paddingHorizontal: 16, borderColor: C.text }} />
-        </View>
-      )}
     </View>
+  );
+
+  // Keep the only copy here. A stop gesture must never double as an immediate discard.
+  if (failed) return (
+    <Screen gap={24}>
+      {status}
+      <View style={{ maxWidth: 520, width: '100%', alignSelf: 'center', gap: 22 }}>
+        {time}
+        {!saving && (
+          <>
+            <Card>
+              <Btn label="Try again" onPress={retry} />
+              <Btn kind="outline" label="Save as a file" onPress={() => void saveAsFile()} />
+              <Muted size={13}>Keep this screen open until the beat is saved. You can import a downloaded WAV later.</Muted>
+            </Card>
+            <NavLink center tone="danger" onPress={discard}>
+              {armed ? 'Tap again to discard' : 'Discard capture'}
+            </NavLink>
+          </>
+        )}
+      </View>
+    </Screen>
   );
 
   const level = (
     <Card style={[{ paddingVertical: 18, paddingHorizontal: 20, gap: 12 }, wide && { flex: 1 }]}>
-      <View style={[s.row, s.between]}>
+      <View style={[s.row, s.between, { flexWrap:'wrap',gap:6 }]}>
         <Eyebrow>Input level</Eyebrow>
         <Txt size={13} w="medium" color={cap.clipped ? C.recText : C.text}>
           {!recording ? 'Waiting for sound' : `Peak ${db(toDb(cap.peak), 1)} · ${cap.clipped ? 'clipping' : 'no clipping'}`}
@@ -164,11 +206,12 @@ export default function Record() {
     </Card>
   );
 
-  const stop = <StopButton size={wide ? 112 : 96} live={recording} label={failed ? 'Discard capture' : recording ? 'Stop recording' : 'Cancel'} onPress={failed ? discard : finish} disabled={saving} />;
-  const hint = failed
-    ? 'The round button discards this capture and listens for a new one.'
-    : recording
-      ? `Stop when the beat ends. Silence at the start and end gets trimmed for you. Captures stop by themselves at ${MAX_SECONDS / 60} minutes.`
+  const stop = <StopButton size={wide ? 112 : short ? 78 : 96} live={recording} label={recording ? 'Stop recording' : 'Cancel'} onPress={() => void finish()} disabled={saving} />;
+  const next = !voice && recording && !saving && (
+    <Action icon={Mic} label="Stop & add vocals" variant="primary" onPress={() => void finish(true)} style={{width:'100%',maxWidth:340}} />
+  );
+  const hint = voice ? 'Stop to keep this vocal as your first take.' : recording
+      ? `Stop to review, or go straight to vocals. Silence is trimmed. Auto-stop after ${MAX_SECONDS / 60} minutes.`
       : 'Nothing is recorded until there is sound.';
   const startNow = !recording && !saving && !failed && (
     <NavLink center={!wide} size={14} onPress={startCaptureNow}>
@@ -190,7 +233,8 @@ export default function Record() {
         <View style={[s.row, { gap: 48 }]}>
           {level}
           {stop}
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flex: 1, gap: 12 }}>
+            {next}
             <Muted size={15} lh={1.5}>
               {hint}
             </Muted>
@@ -201,17 +245,18 @@ export default function Record() {
     );
 
   return (
-    <Screen gap={28} padBottom={40}>
+    <Screen gap={short ? 14 : 22} padBottom={24}>
       {status}
 
       {time}
 
-      <Bars bars={bars} height={120} />
+      <Bars bars={bars} height={short ? 72 : 120} />
 
       {level}
 
       <Foot center gap={16}>
         {stop}
+        {next}
         <Muted center style={{ maxWidth: 280 }}>
           {hint}
         </Muted>

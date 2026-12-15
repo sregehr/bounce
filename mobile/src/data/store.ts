@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 
-import { DEFAULT_MASTER, DEFAULT_POLISH, type Chain, type VocalStyle } from '@/dsp/presets';
+import { DEFAULT_MASTER, DEFAULT_POLISH, type Chain, type MasterStyle, type VocalStyle } from '@/dsp/presets';
 
 import { adopts, artistInUse, artistNamed, artistsIn, sessionArtist, withArtist } from './artists';
 import { blobs, kv, persist } from './db';
@@ -229,6 +229,14 @@ function remember(project: Project, patch: Partial<Project>) {
   keepHistories();
 }
 
+/** Accepting an audition is a single undo step, independent of nearby slider edits. */
+export function keepMaster(id: string, style: MasterStyle) {
+  const history = historyOf(id);
+  history.at = 0;
+  patchProject(id, p => ({ master: { ...p.master, style }, overrides: { ...p.overrides, master: undefined } }));
+  history.at = 0;
+}
+
 function step(id: string, from: 'past' | 'future') {
   const project = getProject(id);
   const h = histories.get(id);
@@ -368,7 +376,7 @@ export function nextBeatName() {
   for (let n = library.projects.filter((p) => !p.saved).length + 1; ; n++) if (!used.has(`Untitled beat ${n}`)) return `Untitled beat ${n}`;
 }
 
-export function createProject(beat: Beat, name: string): Project {
+export function createProject(beat: Beat, name: string, first?: Take): Project {
   const now = Date.now();
   const project: Project = {
     id: newId(),
@@ -393,6 +401,10 @@ export function createProject(beat: Beat, name: string): Project {
   // A beat brought in during a session starts out as that artist's song, with their sound.
   const artist = sessionArtist(library);
   if (artist) Object.assign(project, withArtist(project, artist));
+  if (first) {
+    project.takes = [artist ? { ...first, artistId: artist.id } : first];
+    project.takeId = first.id;
+  }
   update((l) => ({ ...l, projects: [project, ...l.projects], currentId: project.id }));
   return project;
 }

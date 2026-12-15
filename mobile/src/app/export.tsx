@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { wavePeaks } from '@/dsp/core';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import { creditsOf, exportFiles, fileBase, LOUDNESS } from '@/data/exporting';
 import { canShareFiles, oneFile, saveFiles, shareFiles, type OutFile } from '@/data/files';
@@ -13,7 +14,10 @@ import { useSong } from '@/data/song';
 import { sendToSuno, signOutOfSuno, startSunoSignIn, sunoAvailable, sunoCredits, sunoSignedIn, SunoSignIn, type SunoSent } from '@/data/suno';
 import { aacSupported } from '@/dsp/aac';
 import { stopTransport } from '@/engine/engine';
-import { Btn, Card, Chip, Disclosure, Eyebrow, Field, Foot, Muted, Option, RoundPlay, RowLink, Screen, TopBar, Txt, s } from '@/ui/kit';
+import { CoverImage } from '@/cover/CoverImage';
+import { soundKey } from '@/data/match';
+import { Btn, Card, SeekTrack, Chip, Disclosure, Eyebrow, Field, Foot, Muted, NavLink, Option, RoundPlay, RowLink, Screen, TopBar, Txt, s } from '@/ui/kit';
+import { RemixPrompt } from '@/ui/RemixPrompt';
 import { useStopOnLeave, useTask } from '@/ui/hooks';
 import { asSheet } from '@/ui/nav';
 import { useRowLines } from '@/ui/type';
@@ -39,8 +43,11 @@ function Export() {
   const take = activeTake(project);
   const profile = useLibrary((l) => l.profile);
   const choice = project?.exporting;
+  const params = useLocalSearchParams<{ suno?: string; source?: string; version?: string }>();
+  const [sunoPage] = useState(params.suno === 'send' || params.suno === 'preview');
   // What plays here is what will be exported, at the chosen loudness.
-  const song = useSong(project, { autoplay: false, mix: choice ? { targetLufs: LOUDNESS[choice.loudness] } : undefined });
+  const song = useSong(project, { autoplay: false, mix: choice ? { targetLufs: sunoPage ? LOUDNESS.loud : LOUDNESS[choice.loudness] } : undefined });
+  const peaks = useMemo(() => song.mix ? wavePeaks(song.mix.channels, 900) : [], [song.mix]);
   const task = useTask();
   const [stage, setStage] = useState('');
   const [done, setDone] = useState<string | null>(null);
@@ -63,14 +70,13 @@ function Export() {
     return () => void (live = false);
   }, [rate]);
 
-  // Send to Suno (spike). A first send signs in at Suno and comes back here with ?suno=send, which carries on.
-  const params = useLocalSearchParams<{ suno?: string }>();
+  // Sign-in always returns to a preview. Sending requires an explicit action here.
   const suno = useTask();
   const [sunoStage, setSunoStage] = useState('');
   const [sunoSent, setSunoSent] = useState<SunoSent | null>(null);
   // The user's Suno credits left, shown before a send. Read when the row opens.
   const [sunoLeft, setSunoLeft] = useState<number | null>(null);
-  const [sunoOpen, setSunoOpen] = useState(params.suno === 'send');
+  const [sunoOpen, setSunoOpen] = useState(sunoPage);
   const [signedIn, setSignedIn] = useState(sunoSignedIn);
   const toSuno = () =>
     project &&
@@ -85,7 +91,7 @@ function Export() {
       } catch (e) {
         if (!(e instanceof SunoSignIn)) throw e;
         setSignedIn(false);
-        await startSunoSignIn('/export');
+        await startSunoSignIn('/export?source=' + encodeURIComponent(project.id) + '&version=' + encodeURIComponent(soundKey(project)));
       } finally {
         setSunoStage('');
       }
@@ -99,16 +105,21 @@ function Export() {
     );
     return () => void (live = false);
   }, [sunoOpen, signedIn, sunoLeft]);
-  const resumed = useRef(false);
+  // A link friends can open to hear the song and leave notes at a moment in it.
+  const [link, setLink] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const linking = useTask();
+  const [linkStage, setLinkStage] = useState('');
+  const [copied, setCopied] = useState(false);
+  const loadLink = () => project &&
+    linkNotes(project.id).then(
+      (found) => (setLink(found?.link ?? null), setNotes(found?.notes ?? [])),
+      () => {},
+    );
   useEffect(() => {
-    if (params.suno !== 'send' || !project || resumed.current) return;
-    resumed.current = true;
-    setSignedIn(sunoSignedIn());
-    router.setParams({ suno: undefined });
-    void toSuno();
+    if (linksAvailable && project) void loadLink();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.suno, project]);
-
+  }, [project?.id]);
   if (!project || !choice) return <Redirect href="/" />;
 
   const set = (patch: Partial<ExportChoice>) => (setDone(null), setReady(null), patchProject(project.id, { exporting: { ...choice, ...patch } }, false));
@@ -142,7 +153,7 @@ function Export() {
   const asMastered = project.stats ? lufs(project.stats.lufs) : 'as it is';
 
   // Sending to a friend wants the small format, which not every browser can make; there it is the smaller WAV.
-  const intents = INTENTS.map((i) => (i.id === 'friend' && !small ? { ...i, choice: { ...i.choice, format: 'wav16' as const } } : i));
+  const intents = INTENTS.filter(i => !project.beat.voiceOnly || i.id !== 'engineer').map((i) => (i.id === 'friend' && !small ? { ...i, choice: { ...i.choice, format: 'wav16' as const } } : i));
   // With no take there are no extras to choose, so only the loudness and the format tell the choices apart.
   const fits = (c: ExportChoice) => c.loudness === choice.loudness && c.format === choice.format && (!take || (c.instrumental === choice.instrumental && c.vocals === choice.vocals));
   const intent = intents.find((i) => fits(i.choice));
@@ -168,7 +179,7 @@ function Export() {
         {intents.map((i) => {
           const on = intent?.id === i.id;
           return (
-            <Pressable key={i.id} accessibilityRole="radio" accessibilityLabel={i.label} accessibilityState={{ checked: on }} onPress={() => set(i.choice)} style={({ pressed }) => ({ gap: 2, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, borderWidth: on ? 1.5 : 1, borderColor: on ? C.accent : C.border, backgroundColor: C.surface, opacity: pressed ? 0.7 : 1 })}>
+            <Pressable key={i.id} accessibilityRole="radio" accessibilityLabel={i.label} accessibilityState={{ checked: on }} onPress={() => set(i.choice)} style={({ pressed }) => ({ gap: 2, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 7, borderWidth: 1, borderColor: on ? C.accent : C.line, backgroundColor: on ? '#1c210d' : C.bg, opacity: pressed ? 0.7 : 1 })}>
               <Txt size={16} w="semi" color={on ? C.accent : C.text}>
                 {i.label}
               </Txt>
@@ -185,17 +196,25 @@ function Export() {
   const top = <TopBar back left="Share" />;
 
   const card = (
-      <Card style={{ borderRadius: 16, paddingVertical: 14, paddingHorizontal: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+    <View style={{ gap: 14 }}>
+      <View style={[s.row,s.between]}>
+        <Eyebrow accent>{take?.loop.bars ? 'Repeating arrangement' : 'Full song'}</Eyebrow>
+        {!sunoPage && <NavLink to="/snippet">Share clip</NavLink>}
+      </View>
+      <Card style={{ paddingVertical: 14, gap: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <CoverImage project={project} size={56} radius={5} />
         <View style={{ gap: 2, flex: 1 }}>
-          <Txt size={16} w="semi" numberOfLines={lines}>
+          <Txt size={18} w="display" numberOfLines={lines}>
             {project.name}
           </Txt>
           <Txt size={13} color={C.muted}>
-            {[clock(song.mix?.durationSec ?? project.stats?.durationSec ?? project.beat.durationSec), take ? 'beat and vocals' : 'beat only', project.overrides.master ? 'set by hand' : project.master.style, song.mix ? lufs(song.mix.lufs) : null].filter(Boolean).join(' · ')}
+            {[clock(song.mix?.durationSec ?? project.stats?.durationSec ?? project.beat.durationSec), project.beat.voiceOnly ? 'voice only' : take ? 'beat and vocals' : 'beat only', project.overrides.master ? 'set by hand' : project.master.style, song.mix ? lufs(song.mix.lufs) : null].filter(Boolean).join(' · ')}
           </Txt>
         </View>
         <RoundPlay playing={song.t.playing} onPress={song.toggle} disabled={!song.t.loaded && !song.mix} />
       </Card>
+      <SeekTrack dense height={68} peaks={peaks} progress={song.t.position / (song.t.duration || 1)} duration={seconds} disabled={!song.t.loaded} onSeek={f => song.seek(f * seconds)} rest={C.accent} />
+    </View>
   );
 
   const loudness = (
@@ -226,26 +245,11 @@ function Export() {
           <View style={{ paddingBottom: 4 }}>
             <Eyebrow>Also include</Eyebrow>
           </View>
-          <Option boxFirst label="Instrumental, mastered to match" checked={choice.instrumental} onChange={(instrumental) => set({ instrumental })} />
+          {!project.beat.voiceOnly && <Option boxFirst label="Instrumental, mastered to match" checked={choice.instrumental} onChange={(instrumental) => set({ instrumental })} />}
           <Option boxFirst label="Vocals only" checked={choice.vocals} onChange={(vocals) => set({ vocals })} />
         </View>
       );
 
-  // A link friends can open to hear the song and leave notes at a moment in it.
-  const [link, setLink] = useState<string | null>(null);
-  const [notes, setNotes] = useState<Note[]>([]);
-  const linking = useTask();
-  const [linkStage, setLinkStage] = useState('');
-  const [copied, setCopied] = useState(false);
-  const loadLink = () =>
-    linkNotes(project.id).then(
-      (found) => (setLink(found?.link ?? null), setNotes(found?.notes ?? [])),
-      () => {},
-    );
-  useEffect(() => {
-    if (linksAvailable) void loadLink();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [project.id]);
   const listening = linksAvailable && (
       <View style={{ gap: 8 }}>
         <Muted size={13}>{link ? 'Anyone with this link can hear the song and leave notes at a moment in it. Make it again after a new mix and the same link plays the new one.' : 'A private link to a simple player page. Friends tap the waveform and leave a note at that moment; the notes show up here.'}</Muted>
@@ -297,16 +301,18 @@ function Export() {
       </View>
   );
 
+  const changed = params.source && (params.source !== project.id || params.version !== soundKey(project));
   const sunoPart = sunoAvailable && (
     <View style={{ gap: 8 }}>
-      <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Puts this song, loud as for posting, into your Suno library, where you can cover, extend or remix it. Sending is free; Suno charges credits only for what you make from it there.'}</Muted>
+      {!!changed && <Txt color={C.recText}>The selected recording changed during sign-in. Nothing was sent. Return to Rework to choose a version.</Txt>}
+      <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Send the audio and title to your Suno library. Open it there to make a new version with AI. Generating music may use Suno credits.'}</Muted>
       {signedIn && (sunoSent?.used != null || sunoLeft !== null) && (
         <Txt size={13} w="medium" color={C.muted}>
           {[sunoSent?.used ? `Used ${plural(sunoSent.used, 'credit')}` : null, sunoLeft !== null ? `${sunoLeft.toLocaleString()} Suno credits left` : null].filter(Boolean).join(' · ')}
         </Txt>
       )}
       <View style={[s.row, { gap: 8, flexWrap: 'wrap' }]}>
-        <Chip label={suno.busy ? `${sunoStage || 'Working'}…` : sunoSent ? 'Send it again' : signedIn ? 'Send to Suno' : 'Sign in and send to Suno'} on={!sunoSent} onPress={() => void toSuno()} style={{ paddingHorizontal: 16 }} />
+        {!changed && (!sunoSent || sunoSent.ready) && <Chip label={suno.busy ? `${sunoStage || 'Working'}…` : sunoSent ? 'Send it again' : signedIn ? 'Send to Suno' : 'Sign in to Suno'} on={!sunoSent} onPress={() => void toSuno()} style={{ maxWidth: '100%', paddingHorizontal: 12, paddingVertical: 6 }} />}
         {sunoSent && !suno.busy && <Chip label="Open in Suno" onPress={() => void Linking.openURL(`https://suno.com/song/${sunoSent.id}`)} style={{ paddingHorizontal: 16, borderColor: C.text }} />}
         {signedIn && !suno.busy && <Chip label="Sign out of Suno" onPress={() => (signOutOfSuno(), setSignedIn(false), setSunoSent(null), setSunoLeft(null))} style={{ paddingHorizontal: 16 }} />}
       </View>
@@ -331,7 +337,7 @@ function Export() {
       <View style={{ gap: 8 }}>
         {credits.length === 0 ? (
           <View style={{ gap: 8 }}>
-            <Muted size={13}>Say who wrote, produced and performed, and how it is split. The credits are written into the song's file.</Muted>
+            <Muted size={13}>Say who wrote, produced and performed, and how it is split. The credits are written into the song’s file.</Muted>
             <Chip label="Add credits" onPress={startCredits} style={{ alignSelf: 'flex-start', paddingHorizontal: 16 }} />
           </View>
         ) : (
@@ -402,7 +408,7 @@ function Export() {
       )}
       {sunoAvailable && (
         <Disclosure title="Send to Suno" summary={sunoSent ? 'Sent' : suno.busy ? 'Sending' : signedIn ? 'Signed in' : 'Off'} open={sunoOpen} onToggle={() => setSunoOpen(!sunoOpen)}>
-          <View style={{ paddingBottom: 14 }}>{sunoPart}</View>
+          <View style={{ paddingBottom: 14 }}><Btn kind="outline" label="Preview full song for Suno" to="/export?suno=preview" /></View>
         </Disclosure>
       )}
       <Disclosure title="Credits and splits" summary={credits.length ? plural(credits.length, 'person', 'people') : 'None'} open={splitsOpen} onToggle={() => setSplitsOpen(!splitsOpen)} last>
@@ -413,6 +419,27 @@ function Export() {
       )}
     </View>
   );
+
+  // A player shortcut shows the exact handoff. Only the send control initiates a new upload.
+  if (sunoAvailable && sunoPage) {
+    const source = (
+      <View style={{ gap: 14 }}>
+        {card}
+        <View style={{ borderRadius: 16, backgroundColor: C.surface, padding: 18, gap: 12 }}>
+          <Txt size={24} w="display" ls={-0.04}>{sunoSent ? 'Uploaded to Suno' : 'Remix, extend or cover'}</Txt>
+          <Txt w="semi" size={14}>{take ? project.beat.voiceOnly ? 'Vocal' : 'Beat + take ' + take.number + ' mix' : 'Instrumental'} · WAV 16-bit · {clock(seconds)}</Txt>
+          {sunoPart}
+        </View>
+      </View>
+    );
+    const prompt = <RemixPrompt key={project.id} project={project} />;
+    return (
+      <Screen gap={20}>
+        <TopBar back left="Explore with Suno" />
+        {wide ? <Columns left={source} right={prompt} /> : <>{source}{prompt}</>}
+      </Screen>
+    );
+  }
 
   // Wide: the choices on the left; the song, and sending it, on the right.
   if (wide)

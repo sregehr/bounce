@@ -6,7 +6,7 @@ const TABS: Record<string, Tab> = {
   '/': 'home',
   '/capture': 'home',
   '/record': 'home',
-  // Recording over it: the mic button in the middle.
+  // Recording over it: the Record tab.
   '/vocals': 'mic',
   // The song being worked on: its takes and lyrics.
   '/song': 'song',
@@ -30,7 +30,7 @@ const EITHER = ['/master'];
 export const hidesTabBar = (pathname: string) => EITHER.includes(pathname);
 
 /** Height of the top bar with the logo, not counting the status-bar inset above it. */
-export const TOP_NAV_HEIGHT = 48;
+export const TOP_NAV_HEIGHT = 58;
 
 /** The tab for a path, or null on the few screens without navigation (the welcome). `finished` says whether a finished song is open. */
 export const tabFor = (pathname: string, finished = false): Tab | null => TABS[pathname] ?? (EITHER.includes(pathname) ? (finished ? 'vault' : 'mix') : null);

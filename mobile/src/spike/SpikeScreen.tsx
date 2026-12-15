@@ -12,14 +12,14 @@ const convexUrl = process.env.EXPO_PUBLIC_CONVEX_URL;
 const convex = convexUrl ? new ConvexReactClient(convexUrl, { unsavedChangesWarning: false }) : null;
 
 const C = {
-  bg: '#121212',
-  surface: '#1c1c1c',
-  border: '#333333',
+  bg: '#090a0a',
+  surface: '#151717',
+  border: '#353939',
   dim: '#3a3a3a',
-  text: '#f2f0ea',
-  muted: '#a8a6a0',
-  accent: '#ffb020',
-  rec: '#ff4b3e',
+  text: '#fafbf9',
+  muted: '#b3b7b6',
+  accent: '#dfff22',
+  rec: '#ff382e',
 };
 
 type Mode = 'idle' | 'capturing' | 'looping' | 'measuring' | 'overdubbing' | 'mixing';

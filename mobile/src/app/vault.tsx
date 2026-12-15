@@ -15,7 +15,7 @@ import { Btn, Eyebrow, Field, Foot, Muted, NavLink, PlayIcon, Screen, TopBar, Tx
 import { useStopOnLeave, useTransport } from '@/ui/hooks';
 import { DeletedToast } from '@/ui/parts';
 import { Scrubber, SkipPlay, useNowPlaying } from '@/ui/NowPlaying';
-import { C, clock, dayLabel, lufs } from '@/ui/theme';
+import { C, clock, dayLabel, lufs, plural } from '@/ui/theme';
 import { useRowLines } from '@/ui/type';
 import { TOP_NAV_HEIGHT } from '@/ui/tabs';
 import { useBar, useWide } from '@/ui/wide';
@@ -156,14 +156,15 @@ export default function Vault() {
               <Txt size={22} w="display" center style={{ marginTop: 6 }}>
                 Nothing finished yet
               </Txt>
-              <Muted center>The Vault holds your finished songs: the ones you want to play, share and promote. Pick a take on the Song tab, shape it in Mix, then tap Finish song.</Muted>
+              <Muted center>Save a release from a session to keep a copy of your mix here. Your original recordings stay in Library.</Muted>
               <Btn label={next.to === '/song' ? 'Open your song' : 'Add a beat'} onPress={start} style={{ flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch' }} />
             </View>
           </View>
         ) : (
           shown.length === 0 && (
-            <View style={{ paddingVertical: 20 }}>
-              <Muted size={13}>{`Nothing in the vault matches “${query}”.`}</Muted>
+            <View style={{ paddingVertical: 20, gap: 12 }}>
+              <Btn kind="outline" label="Clear search" onPress={() => setQuery('')} />
+              <Muted size={13}>{`No release matches “${query}”.`}</Muted>
             </View>
           )
         );
@@ -191,7 +192,7 @@ export default function Vault() {
           showsVerticalScrollIndicator={false}
         >
           <TopBar
-            left="Vault"
+            left="Releases"
             right={
               all.length > 0 && (
                 <View style={{ width: 320 }}>
@@ -208,8 +209,8 @@ export default function Vault() {
                 return (
                   <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`Play ${p.name}`} accessibilityState={{ selected: on }} onPress={() => (on && toggleRef.current ? toggleRef.current() : play(p.id))} style={{ width: cell, gap: 10 }}>
                     {/* The open song's cover is ringed. */}
-                    <View style={{ borderWidth: 3, borderRadius: 21, borderColor: on ? C.text : C.bg }}>
-                      <CoverImage project={p} size={cell - 6} radius={18} />
+                    <View style={{ borderWidth: 3, borderRadius: 8, borderColor: on ? C.accent : C.bg }}>
+                      <CoverImage project={p} size={cell - 6} radius={6} />
                     </View>
                     <View style={{ gap: 3 }}>
                       <Txt size={16} w="semi" numberOfLines={lines}>
@@ -258,7 +259,7 @@ export default function Vault() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
     <Screen gap={16}>
-      <TopBar left="Vault" />
+      <TopBar left="Releases" right={all.length ? <Eyebrow accent>{plural(all.length, 'song')}</Eyebrow> : null} />
 
       {all.length > 0 && (
         <View style={{ gap: 6 }}>
@@ -269,7 +270,7 @@ export default function Vault() {
 
       <View style={all.length === 0 && { flexGrow: 1 }}>
         {shown.map((p) => (
-          <View key={p.id} style={[s.row, s.divided, { gap: 12, minHeight: 84 }]}>
+          <View key={p.id} style={[s.row, { gap: 4, minHeight: 84, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 10, marginBottom: 10, borderWidth: 1, borderColor: library.songId === p.id ? C.accent : C.line }]}>
             <Pressable accessibilityRole="button" accessibilityLabel={`Open ${p.name}`} onPress={() => open(p)} style={[s.row, { flex: 1, gap: 14, minHeight: 84 }]}>
               <View>
                 <CoverImage project={p} size={52} radius={10} />

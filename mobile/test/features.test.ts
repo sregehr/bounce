@@ -1,5 +1,6 @@
 // The parts of the newer features that are plain sums: where a slider's bubble sits, what undo
 // puts back, how an artist's profile reaches a song, and when each lyric line shows on a snippet.
+import { replaceSection } from '../src/dsp/replace';
 import { DEFAULT_POLISH } from '../src/dsp/presets';
 import { artistNamed, namesWithoutProfile, recentArtists, withArtist } from '../src/data/artists';
 import { blobs, kv } from '../src/data/db';
@@ -31,6 +32,20 @@ function check(name: string, ok: boolean, detail = '') {
   check('at the right end it stops at the screen edge', edge.left + atEnd.left + 90 === 402 - BUBBLE_MARGIN, `${edge.left + atEnd.left + 90}`);
   const top = bubblePlace(150, 52, { left: 60, top: 10 }, 40, 402);
   check('with no room above, it goes under the thumb', top.below && top.top >= 40 / 2 + 9, `${top.top}`);
+}
+
+// A replacement uses the same clock as the full track, including lead-in.
+{
+  const original = new Float32Array(8000).fill(.25);
+  const input = new Float32Array(7000).fill(.75);
+  const range = {start: 2, end: 5, lead: 'lead'};
+  const edit = replaceSection(original, input, 1000, range)!;
+  check('a section keeps the original length and both sides', edit.length === original.length && edit.slice(0,2000).every(x => x===.25) && edit.slice(5000).every(x => x===.25), String(edit.length));
+  check('only the interior uses new audio with fades inside the selection', edit[2000] > .25 && edit[2000] < .75 && edit[3000] === .75 && edit[4999] < .75, String(edit[3000]));
+  check('the source take stays untouched', original.every(x=>x===.25), '');
+  const partial = replaceSection(original, input.slice(0,3500), 1000, range)!;
+  check('early stop keeps the remainder', partial[3000] === .75 && partial.slice(3500).every(x=>x===.25), '');
+  check('stopping in the lead-in creates no take', replaceSection(original,input.slice(0,1900),1000,range) === null,'');
 }
 
 // ---------- Undo for the song ----------

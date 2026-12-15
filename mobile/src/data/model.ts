@@ -8,6 +8,7 @@ export type Beat = AudioInfo & {
   /** Older projects and backups can still contain a saved demo. */
   source: 'capture' | 'import' | 'demo';
   sourceLabel: string;
+  voiceOnly?: boolean;
   peakDb: number;
   lufs: number;
   clipped: boolean;
@@ -111,6 +112,7 @@ export type Project = {
   snippet: SnippetChoice;
   cover: Cover;
   lyrics: string;
+  remix?: { direction: 'Breakbeat' | 'Half time' | 'Extend'; drafts: Partial<Record<'Breakbeat' | 'Half time' | 'Extend', string>> };
   /** Who is on the song: the rapper or singer it features. Empty means the name in Settings. */
   artist?: string;
   /** That artist's saved profile, when they have one. Older songs have only the name. */
@@ -134,6 +136,8 @@ export type Artist = {
 };
 
 export type Settings = {
+  /** Relative size for the lyric editor and vocal recording view. Defaults to zero. */
+  lyricSizeStep?: number;
   /** The microphone used for vocals. */
   inputId: string | null;
   /** The input beats are captured from: a sampler, groovebox or audio interface. */

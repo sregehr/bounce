@@ -27,7 +27,7 @@ export function useSong(project: Project | null, options: { autoplay?: boolean; 
   const [seed] = useState(playing);
   const state = useMix(project, options.mix, seed);
   const t = useTransport(id);
-  const [raw, setRaw] = useState<Stereo | null>(null);
+  const [source, setSource] = useState<{key: string; samples: Stereo} | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [took, setTook] = useState<number | null>(null);
   const started = useRef(0);
@@ -45,12 +45,13 @@ export function useSong(project: Project | null, options: { autoplay?: boolean; 
   // Screens stay alive underneath the one on show; only the one in view drives the audio.
   const focused = useIsFocused();
 
+  const raw = source?.key === rawKey && focused ? source.samples : null;
+  if (source && !raw) setSource(null);
   useEffect(() => {
-    setRaw(null);
     // A screen underneath lets go of its untouched version, which is as big as the song and quick to make again.
     if (!project || !rawKey || !focused) return;
     let live = true;
-    getRaw(project).then((r) => live && setRaw(r), () => {});
+    getRaw(project).then((r) => live && setSource({key: rawKey, samples: r}), () => live && setError('Could not load the original recording.'));
     return () => {
       live = false;
     };
@@ -64,7 +65,7 @@ export function useSong(project: Project | null, options: { autoplay?: boolean; 
     const mix = state.mix;
     if (focused && !wasFocused.current && !first.current) returning.current = true;
     wasFocused.current = focused;
-    if (!focused || !mix || (options.compare && !raw)) return;
+    if (!focused || state.busy || !mix || (options.compare && !raw)) return;
     // Already playing from the screen this one took over from: it carries on, untouched.
     if (playing() === mix) {
       carryOn(id);
@@ -80,7 +81,7 @@ export function useSong(project: Project | null, options: { autoplay?: boolean; 
     first.current = false;
     load(autoplay);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.mix, raw, id, focused, options.repeat]);
+  }, [state.mix, state.busy, raw, id, focused, options.repeat]);
 
   /** Puts the mix on the transport. Something else may have taken it over since, such as a take being previewed. */
   function load(autoplay?: boolean) {

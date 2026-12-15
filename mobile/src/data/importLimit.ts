@@ -9,8 +9,8 @@ export const MAX_IMPORT_SECONDS = 12 * 60;
  */
 export const MAX_UNMEASURED_BYTES = 300 * 1024 * 1024;
 
-export const TOO_LONG = 'That file is over 12 minutes long. Bounce is built for beats; trim it first.';
-export const TOO_BIG = 'That file is too big to open here. Bounce is built for beats; trim it first.';
+export const TOO_LONG = 'That file is over 12 minutes long. WAVFWD is built for beats; trim it first.';
+export const TOO_BIG = 'That file is too big to open here. WAVFWD is built for beats; trim it first.';
 
 /** Why a file should be turned away unread, or null when it may be opened. */
 export function importRefusal(said: Sniffed, size: number): string | null {

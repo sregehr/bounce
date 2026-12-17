@@ -37,7 +37,8 @@ async function loadDemo() {
   let pcm;
   try {
     const response = await fetch(DEMO_FILE);
-    if (!response.ok) throw new Error(String(response.status));
+    // The demo ships inside the app. An iPhone hands over the app's own files with no status at all (0), which is not a failure.
+    if (!response.ok && response.status !== 0) throw new Error(String(response.status));
     pcm = await decode(await response.arrayBuffer());
   } catch {
     throw new Error(`Couldn’t load ${DEMO_TITLE}. Check your connection and try again.`);

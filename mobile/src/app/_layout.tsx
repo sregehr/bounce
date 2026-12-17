@@ -12,7 +12,7 @@ import { startBackup } from '@/data/backup';
 import { loadLibrary, useLibrary, useLoadError, useReady } from '@/data/store';
 import { closeInput, useEngine } from '@/engine/engine';
 import { Launch } from '@/ui/Logo';
-import { TopNav } from '@/ui/TabBar';
+import { PhoneTabs, TopNav } from '@/ui/TabBar';
 import { useGuarded } from '@/ui/guard';
 import { useReduceMotion } from '@/ui/motion';
 import { Btn, Muted, Txt } from '@/ui/kit';
@@ -97,6 +97,7 @@ export default function Layout() {
                 <Stack.Screen name="player" options={Platform.OS === 'web' ? SHEET : { animation: still ? 'fade' : 'slide_from_bottom', gestureDirection: 'vertical', gestureEnabled: !live }} />
               </Stack>
               <TopNav />
+              <PhoneTabs />
             </>
           )}
         </View>

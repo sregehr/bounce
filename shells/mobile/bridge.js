@@ -5,7 +5,7 @@
 //   own, so files are written through the phone and handed to the system sheet.
 // - Sign-in: the provider's page opens in the phone's browser, as any outside address does here,
 //   and comes back as a bounce://auth link (mobile/convex/http.ts). The page is reopened with it.
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
@@ -59,6 +59,21 @@ window.wavfwdShell = {
     }
   },
 };
+
+// ---------- Navigation ----------
+
+// On an iPhone the tabs are the phone's own tab bar, drawn by the app around the page
+// (ios/App/App/CapacitorView.swift), so they look and behave as the system's do.
+if (Capacitor.getPlatform() === 'ios') {
+  const TabBar = registerPlugin('TabBar');
+  window.wavfwdShell.tabBar = {
+    show: (state) => TabBar.show(state).then((shown) => shown.room),
+    onSelect(tapped) {
+      const listening = TabBar.addListener('select', (event) => tapped(event.id));
+      return () => void listening.then((l) => l.remove());
+    },
+  };
+}
 
 // ---------- Sign-in coming back ----------
 

@@ -67,6 +67,8 @@ npm run android      # open the project in Android Studio
 
 `ios/` and `android/` are real native projects and are kept in git. Edit them directly for anything native (permissions, link schemes, signing). `bridge.js` is the phone side of `window.wavfwdShell`.
 
+On an iPhone the bottom navigation is the phone's own tab bar: a `UITabBar` the app floats over the page (`ios/App/App/CapacitorView.swift`), so it is drawn in Liquid Glass and follows the owner's system settings. The page says which tabs to show and which is lit through `wavfwdShell.tabBar`, and keeps its content clear of the bar (`PhoneTabs` in `../mobile/src/ui/TabBar.tsx`). Android and the desktop app keep the navigation at the top.
+
 The app identifier is `com.stefanstudio.wavfwd`. The link scheme is still `bounce`, as the server sends a sign-in back to `bounce://auth`.
 
 Sending the iOS app to TestFlight is in [`../store/ios/TestFlight.md`](../store/ios/TestFlight.md).

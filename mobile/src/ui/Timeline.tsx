@@ -62,6 +62,20 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
         duration={duration}
         progress={t.position / duration}
         label={'Position in ' + label.toLowerCase()}
+        selection={
+          range
+            ? {
+                from: start / duration,
+                to: end / duration,
+                // A section is at least a second long, as it is when set from the buttons below.
+                min: Math.min(1, 1 / duration),
+                onChange: (from, to) => {
+                  practice(false);
+                  select([from * duration, to * duration]);
+                },
+              }
+            : undefined
+        }
         onSeek={(f) => {
           practice(false);
           seek(f * duration);

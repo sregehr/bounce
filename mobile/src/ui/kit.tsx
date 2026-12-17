@@ -419,9 +419,40 @@ export function Bars({ bars, height, color = C.text, style }: { bars: Bar[]; hei
   );
 }
 
+/** How close to a selection's edge, in points, a touch has to land to take hold of it. A finger is about this wide. */
+export const EDGE_REACH = 18;
+
+/** A stretch of a track, as fractions of its length (0–1), with an edge that can be taken hold of at each end. */
+export type TrackSelection = {
+  from: number;
+  to: number;
+  /** Called as an edge is dragged, with where the stretch now starts and ends. */
+  onChange: (from: number, to: number) => void;
+  /** The shortest the stretch may get, as a fraction of the track. */
+  min?: number;
+};
+
+/** The grip drawn on an edge of a selection, so the edge reads as something to take hold of. */
+export function EdgeGrip({ at, height }: { at: number; height: number }) {
+  const tall = Math.min(26, Math.max(14, height * 0.5));
+  return (
+    <View
+      style={[
+        { position: 'absolute', top: 0, bottom: 0, left: `${at * 100}%`, width: EDGE_REACH * 2, marginLeft: -EDGE_REACH, alignItems: 'center', justifyContent: 'center' },
+        Platform.OS === 'web' ? ({ cursor: 'ew-resize' } as unknown as ViewStyle) : null,
+      ]}
+    >
+      <View style={{ width: 2, position: 'absolute', top: 0, bottom: 0, backgroundColor: C.accent }} />
+      <View style={{ width: 8, height: tall, borderRadius: 4, backgroundColor: C.accent, borderWidth: 1, borderColor: C.bg }} />
+    </View>
+  );
+}
+
 /**
  * A waveform you can tap or drag to move through the track. It fits its bars to its own
  * width, so the whole track is always on show and a tap lands where it looks like it will.
+ * Given a `selection`, each of its edges can be taken hold of and dragged along the track;
+ * a touch anywhere else still moves through the track.
  */
 export function SeekTrack({
   peaks,
@@ -434,6 +465,7 @@ export function SeekTrack({
   label = 'Position in track',
   duration,
   disabled,
+  selection,
   style,
 }: {
   peaks: number[];
@@ -449,18 +481,49 @@ export function SeekTrack({
   /** The length of the track in seconds, so the position is read out as a time. */
   duration?: number;
   disabled?: boolean;
+  /** A stretch of the track marked out on it, whose edges can be dragged. */
+  selection?: TrackSelection;
   style?: StyleProp<ViewStyle>;
 }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const box = useRef({ left: 0, width: 1 });
   const dragging = useRef<number | null>(null);
+  // The edge of the selection this touch took hold of, if it landed on one.
+  const edge = useRef<'from' | 'to' | null>(null);
+  // Where the touch has got to. Measuring takes a moment, so a quick tap can lift before it is known where it landed.
+  const touch = useRef<'down' | 'up' | 'gone'>('gone');
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
 
   const at = (pageX: number) => Math.max(0, Math.min(1, (pageX - box.current.left) / box.current.width));
+  const pull = (pageX: number) => {
+    if (!selection || !edge.current) return;
+    const least = selection.min ?? 0;
+    const f = at(pageX);
+    if (edge.current === 'from') selection.onChange(Math.max(0, Math.min(selection.to - least, f)), selection.to);
+    else selection.onChange(selection.from, Math.min(1, Math.max(selection.from + least, f)));
+  };
   const move = (pageX: number) => {
+    if (edge.current) return pull(pageX);
     dragging.current = at(pageX);
     setDrag(dragging.current);
+  };
+  /** Decides what a touch is for: an edge of the selection if it landed on one, the nearer when it is close to both. */
+  const begin = (pageX: number) => {
+    edge.current = null;
+    if (selection) {
+      const x = pageX - box.current.left;
+      const toFrom = Math.abs(x - selection.from * box.current.width);
+      const toEnd = Math.abs(x - selection.to * box.current.width);
+      if (Math.min(toFrom, toEnd) <= EDGE_REACH) edge.current = toFrom < toEnd ? 'from' : 'to';
+    }
+    move(pageX);
+  };
+  const finish = (seek: boolean) => {
+    if (seek && dragging.current !== null) onSeek(dragging.current);
+    dragging.current = null;
+    edge.current = null;
+    setDrag(null);
   };
   const shown = Math.max(0, Math.min(1, drag ?? progress));
   const count = Math.max(8, Math.floor((width + 2) / 5));
@@ -505,29 +568,38 @@ export function SeekTrack({
       onResponderTerminationRequest={() => false}
       onResponderGrant={(e) => {
         const pageX = e.nativeEvent.pageX;
+        touch.current = 'down';
         // Measure on every touch: the screen may have scrolled or resized since the last one.
         ref.current?.measureInWindow((x, _y, w) => {
+          if (touch.current === 'gone') return;
           if (w > 0) box.current = { left: x, width: w };
-          move(pageX);
+          begin(pageX);
+          // The finger already lifted: it was a tap, so act on it now.
+          if (touch.current === 'up') finish(true);
         });
       }}
-      onResponderMove={(e) => dragging.current !== null && move(e.nativeEvent.pageX)}
+      onResponderMove={(e) => (dragging.current !== null || edge.current) && move(e.nativeEvent.pageX)}
       onResponderRelease={() => {
-        if (dragging.current !== null) onSeek(dragging.current);
-        dragging.current = null;
-        setDrag(null);
+        touch.current = 'up';
+        finish(true);
       }}
       onResponderTerminate={() => {
-        dragging.current = null;
-        setDrag(null);
+        touch.current = 'gone';
+        finish(false);
       }}
-      style={[{ height, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: 'hidden' }, Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer', touchAction: 'pan-y', userSelect: 'none' } as ViewStyle) : null, style]}
+      style={[{ height, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', overflow: selection ? 'visible' : 'hidden' }, Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer', touchAction: 'pan-y', userSelect: 'none' } as ViewStyle) : null, style]}
     >
       {dense && <Trace width={width} height={height} peaks={peaks} color={rest} />}
       {bars.map((b, i) => (
         <View key={i} style={{ width: 3, height: Math.max(3, Math.min(height, b.h)), borderRadius: 2, backgroundColor: b.c, pointerEvents: 'none' }} />
       ))}
       {shown > 0 && <View pointerEvents="none" style={{ position: 'absolute', left: `${shown * 100}%`, top: 0, bottom: 0, width: 2, marginLeft: -1, backgroundColor: C.text }}><View style={{ backgroundColor: C.text, height: 7, width: 7, borderRadius: 4, marginLeft: -2.5 }} /></View>}
+      {selection && !disabled && (
+        <>
+          <EdgeGrip at={selection.from} height={height} />
+          <EdgeGrip at={selection.to} height={height} />
+        </>
+      )}
     </View>
   );
 }

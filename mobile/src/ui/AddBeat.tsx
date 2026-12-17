@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
-import { router } from 'expo-router';
+import { ActivityIndicator, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { router, useIsFocused } from 'expo-router';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { Disc3 } from 'lucide-react-native';
 
@@ -8,8 +8,10 @@ import { DEMO_TITLE, importAudio, importBeat, openDemo } from '@/data/beats';
 
 import { Action } from './Actions';
 import { useTask } from './hooks';
-import { Btn, Eyebrow, Muted, NavLink, Screen, Txt, go, s, type Nav } from './kit';
-import { Sleeve } from './Logo';
+import { EmptyCollection } from './EmptyCollection';
+import { Btn, Eyebrow, Muted, NavLink, Txt, go, s, type Nav } from './kit';
+import { LibraryWaves } from './LibraryWaves';
+import { Workspace } from './TabBar';
 import { C } from './theme';
 import { useWide } from './wide';
 
@@ -132,18 +134,27 @@ export function AddBeat({ fold, open: shown, onOpen }: { fold?: boolean; /** Giv
   );
 }
 
-/** What Song, the mic and Mix show when there is no beat to work on yet: why, and the ways to add one. */
-export function NoSong({ title, about }: { title: string; about: string }) {
+/**
+ * What Session, Record and Mix show when there is no beat to work on yet: the same full screen as
+ * an empty Library or Releases (the waves, the logo, a line on why) with the ways to add a beat.
+ */
+export function NoSong({ heading, title, about }: { heading: string; title: string; about: string }) {
+  const focused = useIsFocused();
+  const { width, height } = useWindowDimensions();
+  const compact = height < 550;
+  const roomy = width >= 640;
   return (
-    <Screen gap={20}>
-      <View style={{ gap: 6, paddingTop: 8 }}>
-        <Txt size={26} w="display">
-          {title}
+    <Workspace session background={(rail) => <LibraryWaves focused={focused} rail={rail} />}>
+      <View style={{ flex: 1, paddingHorizontal: roomy ? 32 : 18, paddingTop: compact ? 6 : roomy ? 26 : 14, gap: compact ? 6 : 12 }}>
+        <Txt w="heavy" size={roomy && !compact ? 56 : 38} ls={-0.06}>
+          {heading}
         </Txt>
-        <Muted size={15}>{about}</Muted>
+        <EmptyCollection title={title} description={about}>
+          <View style={{ width: '100%', maxWidth: 370 }}>
+            <AddBeat />
+          </View>
+        </EmptyCollection>
       </View>
-      <AddBeat />
-      <View style={{ alignItems: 'center', marginTop: 24 }}><Sleeve width={260} /></View>
-    </Screen>
+    </Workspace>
   );
 }

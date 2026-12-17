@@ -52,7 +52,7 @@ import { useArmed, useOnScreen, useRecordingGuard, useStopOnLeave, useTask, useT
 import { recordState, setRecordControl } from '@/ui/recordControl';
 import { SongHeader } from '@/ui/SongHeader';
 import { C, clock, plural, timecode } from '@/ui/theme';
-import { useRoomy, useWide } from '@/ui/wide';
+import { useBar, useRoomy, useWide } from '@/ui/wide';
 
 const LENGTHS = ['Full track', '8 bars', '16 bars'] as const;
 type Length = (typeof LENGTHS)[number];
@@ -185,6 +185,7 @@ export default function Vocals() {
   const lyricPanel = useLyricPanel(wide);
   const roomy = useRoomy();
   const insets = useSafeAreaInsets();
+  const tabBar = useBar();
   const { height, width } = useWindowDimensions();
 
   useOnScreen(() => {
@@ -390,7 +391,7 @@ export default function Vocals() {
     if (onScreen && project) setRecordControl({ state: control, busy: task.busy || !!unsaved, holding: !!unsaved });
   }, [onScreen, project, control, task.busy, unsaved]);
 
-  if (!project || project.saved) return <NoSong title="Nothing to record over yet" about="Add a beat, then come back here and rap over it." />;
+  if (!project || project.saved) return <NoSong heading="Record" title="Nothing to record over yet" about="Add a beat, then come back here and rap over it." />;
 
   // Rehearsal uses the playback transport so it can pause, seek and play
   // before microphone permission. Starting a take always cues the count-in.
@@ -659,8 +660,9 @@ export default function Vocals() {
           peaks={previous.wave}
           height={wide ? 64 : 44}
           progress={heard.duration > 0 ? heard.position / heard.duration : 0}
-          disabled
-          onSeek={() => {}}
+          // Once the take is playing it can be moved through like any other track.
+          disabled={!heard.loaded || heard.duration <= 0}
+          onSeek={(f) => seek(f * heard.duration)}
           label={`Place in take ${previous.number}`}
           duration={previous.durationSec}
           style={{ flex: 1 }}
@@ -1021,7 +1023,8 @@ export default function Vocals() {
         flex: 1,
         backgroundColor: C.bg,
         paddingTop: insets.top + (booth || active || unsaved || expanded ? 0 : TOP_NAV_HEIGHT),
-        paddingBottom: insets.bottom,
+        // In the iPhone app the phone's tab bar floats over the bottom of the screen while nothing is recording.
+        paddingBottom: insets.bottom + tabBar.room,
         paddingLeft: insets.left,
         paddingRight: insets.right,
       }}

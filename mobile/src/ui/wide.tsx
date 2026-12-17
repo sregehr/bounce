@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 /**
@@ -39,17 +39,31 @@ const ROOMY_FROM = 600;
 /** The widest the single column of content grows; a line of text much longer than this is hard to read. */
 export const READ_WIDTH = 840;
 
+// How much of the bottom of the screen the phone's own tab bar takes while it is showing
+// (see `PhoneTabs` in TabBar.tsx), above the home-indicator inset. Nothing when there is no bar.
+let phoneBarRoom = 0;
+const watching = new Set<() => void>();
+export function setPhoneBarRoom(room: number) {
+  if (room === phoneBarRoom) return;
+  phoneBarRoom = room;
+  watching.forEach((tell) => tell());
+}
+const watch = (tell: () => void) => {
+  watching.add(tell);
+  return () => void watching.delete(tell);
+};
+
 /**
- * The measurements of the floating bottom bar. A tablet is held further from the eye and has the
- * room, so its bar is a size up from the phone's: taller, with larger icons and labels.
- * `max` is the widest the bar grows, so its tabs stay within reach of each other, and `room`
- * is what the bar takes up with the gap around it, not counting the home-indicator inset below.
+ * The measurements of the bottom bar. `room` is what the bar takes up, not counting the
+ * home-indicator inset below it: screens end their content that far above the bottom edge.
+ * Only the iPhone app has a bottom bar; everywhere else the navigation is at the top and `room` is nothing.
  */
 export function useBar() {
   const { width } = useWindowDimensions();
+  const room = useSyncExternalStore(watch, () => phoneBarRoom, () => 0);
   return width >= ROOMY_FROM
-    ? { height: 68, glyph: 24, label: 14, max: 500, lift: 14, room: 0 }
-    : { height: 64, glyph: 22, label: 13, max: 500, lift: 10, room: 0 };
+    ? { height: 68, glyph: 24, label: 14, max: 500, lift: 14, room }
+    : { height: 64, glyph: 22, label: 13, max: 500, lift: 10, room };
 }
 
 /**

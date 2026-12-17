@@ -20,7 +20,7 @@ import { useArmed, useOnScreen, useRecordingGuard } from '@/ui/hooks';
 import { pairLabel } from '@/ui/parts';
 import { BackButton } from '@/ui/nav';
 import { C, clock, db, meterPct, rateLabel, timecode } from '@/ui/theme';
-import { useWide } from '@/ui/wide';
+import { useBar, useWide } from '@/ui/wide';
 
 // A capture is held in memory until it is stopped, so it ends itself before that gets too large.
 const MAX_SECONDS = 12 * 60;
@@ -46,6 +46,7 @@ export default function Record() {
   }, [recording]);
   const wide = useWide();
   const insets = useSafeAreaInsets();
+  const bar = useBar();
   const { width, height } = useWindowDimensions();
   const short = height < 670;
   const landscape = height < 510 && width >= 590;
@@ -250,7 +251,7 @@ export default function Record() {
       </Screen>
       {!saving && (
         <View style={{
-          borderTopWidth: 1, borderColor: C.line, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 14),
+          borderTopWidth: 1, borderColor: C.line, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 14) + bar.room,
           paddingLeft: insets.left + 14, paddingRight: insets.right + 14,
         }}>
           <View style={[s.row, { gap: 10, alignSelf: 'center', width: '100%', maxWidth: 620, justifyContent: 'center' }]}>

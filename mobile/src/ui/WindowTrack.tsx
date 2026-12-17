@@ -1,27 +1,46 @@
 import { useRef, useState, type ComponentRef } from 'react';
 import { Platform, View, type ViewStyle } from 'react-native';
 
-import { waveBars } from './kit';
+import { EDGE_REACH, EdgeGrip, waveBars } from './kit';
 import { actionDir, percentText } from './spoken';
 import { C } from './theme';
 
 /**
- * A whole track as a waveform, with one stretch of it lit. Touching or dragging moves that
- * stretch, centred under the finger; `onMove` is told where it now starts (0–1) on letting go.
+ * A whole track as a waveform, with one stretch of it lit. Take hold of the stretch, by either
+ * edge or anywhere inside, and it moves along the track with the finger; touch the track
+ * anywhere else and the stretch moves there, centred under the finger. Its length is fixed, so
+ * an edge moves the whole of it. `onMove` is told where it now starts (0–1) on letting go.
  * `snap` can pull a start onto a bar line, and is applied while dragging too.
  */
 export function WindowTrack({ peaks, height, from, span, onMove, snap = (f) => f, label, say, disabled }: { peaks: number[]; height: number; from: number; span: number; onMove: (from: number) => void; snap?: (from: number) => number; label: string; /** Where the stretch is, as it is read aloud: "0:30 to 0:50". */ say?: (from: number) => string; disabled?: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null);
   const box = useRef({ left: 0, width: 1 });
   const dragging = useRef<number | null>(null);
+  // Where the touch has got to. Measuring takes a moment, so a quick tap can lift before it is known where it landed.
+  const touch = useRef<'down' | 'up' | 'gone'>('gone');
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
 
   const room = Math.max(0, 1 - span);
   const fit = (f: number) => Math.max(0, Math.min(room, snap(Math.max(0, Math.min(room, f)))));
+  // How far into the stretch it was taken hold of, as a fraction of the track.
+  const held = useRef(span / 2);
   const move = (pageX: number) => {
-    dragging.current = fit((pageX - box.current.left) / box.current.width - span / 2);
+    dragging.current = fit((pageX - box.current.left) / box.current.width - held.current);
     setDrag(dragging.current);
+  };
+  const begin = (pageX: number) => {
+    const f = (pageX - box.current.left) / box.current.width;
+    const reach = EDGE_REACH / box.current.width;
+    const start = fit(from);
+    // On the stretch or an edge of it: it follows from where it was held, without jumping. Elsewhere: it comes to the finger.
+    held.current = f >= start - reach && f <= start + span + reach ? f - start : span / 2;
+    move(pageX);
+  };
+  const finish = (place: boolean) => {
+    if (place && dragging.current !== null) onMove(dragging.current);
+    dragging.current = null;
+    setDrag(null);
   };
   const shown = fit(drag ?? from);
   const count = Math.max(8, Math.floor((width + 2) / 4));
@@ -73,26 +92,35 @@ export function WindowTrack({ peaks, height, from, span, onMove, snap = (f) => f
       onResponderTerminationRequest={() => false}
       onResponderGrant={(e) => {
         const pageX = e.nativeEvent.pageX;
+        touch.current = 'down';
         // Measure on every touch: the screen may have scrolled or resized since the last one.
         ref.current?.measureInWindow((x, _y, w) => {
+          if (touch.current === 'gone') return;
           if (w > 0) box.current = { left: x, width: w };
-          move(pageX);
+          begin(pageX);
+          // The finger already lifted: it was a tap, so act on it now.
+          if (touch.current === 'up') finish(true);
         });
       }}
       onResponderMove={(e) => dragging.current !== null && move(e.nativeEvent.pageX)}
       onResponderRelease={() => {
-        if (dragging.current !== null) onMove(dragging.current);
-        dragging.current = null;
-        setDrag(null);
+        touch.current = 'up';
+        finish(true);
       }}
       onResponderTerminate={() => {
-        dragging.current = null;
-        setDrag(null);
+        touch.current = 'gone';
+        finish(false);
       }}
       style={[{ height, justifyContent: 'center', opacity: disabled ? 0.4 : 1 }, Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer', touchAction: 'pan-y', userSelect: 'none' } as ViewStyle) : null]}
     >
       {/* The lit stretch sits in a frame, so it reads as something to move. */}
-      {width > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: shown * width, width: Math.max(8, span * width), borderRadius: 8, borderWidth: 1.5, borderColor: C.accent, backgroundColor: 'rgba(223,255,34,0.12)' }} />}
+      {width > 0 && <View pointerEvents="none" style={{ position: 'absolute', top: 0, bottom: 0, left: shown * width, width: Math.max(8, span * width), borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: C.accent, backgroundColor: 'rgba(223,255,34,0.12)' }} />}
+      {width > 0 && !disabled && (
+        <>
+          <EdgeGrip at={shown} height={height} />
+          <EdgeGrip at={shown + span} height={height} />
+        </>
+      )}
       <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         {bars.map((b, i) => (
           <View key={i} style={{ width: 2, height: b.h, borderRadius: 1, backgroundColor: b.c }} />

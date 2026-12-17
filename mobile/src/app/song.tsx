@@ -53,13 +53,10 @@ const SONG_TABS = ['Takes', 'Lyrics', 'Mix', 'Rework'] as const;
 export default function Song() {
   const project = useProject();
   const path = usePathname();
+  if (!project || project.saved) return <NoSong heading={path === '/playback' ? 'Mix' : 'Session'} title="No song yet" about="Import a track or record your first idea." />;
   return (
     <Workspace session>
-      {project && !project.saved ? (
-        <Session key={project.id} project={project} mix={path === '/playback'} />
-      ) : (
-        <NoSong title="No song yet" about="Import a track or record your first idea." />
-      )}
+      <Session key={project.id} project={project} mix={path === '/playback'} />
     </Workspace>
   );
 }

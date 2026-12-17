@@ -128,7 +128,15 @@ npm run deploy
 
 ## The Bounce name
 
-WAVFWD started life as Bounce, and the repository was called `bounce`. Some identifiers still carry the old name on purpose: the Expo slug and URL scheme (`bounce`), the iOS bundle identifier (`com.stefanstudio.bounce`), the `bounce-audio` native module and the `BOUNCE_*` build variables. Existing installs, saved libraries, sign-in return addresses and public links depend on them, so they stay as they are.
+WAVFWD started life as Bounce, and the repository was called `bounce`. The installed apps for Windows, macOS, Linux, iPhone and Android now use the identifier `com.stefanstudio.wavfwd`. A few names still say Bounce:
+
+| Name | Where | Why it stays |
+| --- | --- | --- |
+| `bounce://auth` link scheme | The server, the desktop app and the phone apps | The server sends a finished sign-in back to this address, so every installed app has to claim it. |
+| `BOUNCE_SERVER_URL`, `BOUNCE_LINKS_ORIGIN`, `BOUNCE_PHONE` | Build and deploy scripts | Build variables, read by the scripts in `mobile/` and the Vite prototype. |
+| Slug `bounce` and bundle identifier `com.stefanstudio.bounce` | `mobile/app.json` | These belong to the Expo phone build, which is not the app that ships. The shipped phone apps are the Capacitor shell in `shells/mobile`. |
+| `bounce-audio` | `mobile/modules/bounce-audio` | The native iOS audio module from an early spike, not yet used by the app. |
+| `bounce-mobile` | `mobile/package.json` | A private package name with no effect on the app. |
 
 The original Bounce site is a separate Worker that shares the same Convex backend. Local songs and browser sessions are specific to each origin.
 

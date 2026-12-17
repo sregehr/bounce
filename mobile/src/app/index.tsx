@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { router, useIsFocused, useNavigation } from 'expo-router';
-import { ArrowRight, Cable, Disc3, Import, Mic, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from 'lucide-react-native';
+import { ArrowRight, Cable, Disc3, Import, Pause, Play, Plus, Search, SkipBack, SkipForward, X } from 'lucide-react-native';
 
 import { CoverImage } from '@/cover/CoverImage';
 import { importAudio, importBeat, openDemo } from '@/data/beats';
@@ -11,7 +11,7 @@ import { useSong } from '@/data/song';
 import { activeTake, openSong, removeProject, setCurrent, useLibrary, useSaveError } from '@/data/store';
 import { stopTransport, useEngine, seek, toggle } from '@/engine/engine';
 import { Action, Tabs } from '@/ui/Actions';
-import { DemoAction, useFileDrop } from '@/ui/AddBeat';
+import { StartActions, useFileDrop } from '@/ui/AddBeat';
 import { DotMenu } from '@/ui/DotMenu';
 import { useStopOnLeave, useTask } from '@/ui/hooks';
 import { Muted, RoundPlay, SeekTrack, Txt, s } from '@/ui/kit';
@@ -111,7 +111,6 @@ export default function Library() {
   useFileDrop((file) => addTrack(() => importAudio(file.name, file)));
   const pickTrack = () => addTrack(importBeat);
   const connectGear = () => router.push('/capture');
-  const secondary = { flexGrow: 1, flexBasis: 146 * scale, backgroundColor: '#090a0ae6' };
   const q = query.toLowerCase().trim();
   const matches = projects
     .filter(
@@ -166,24 +165,7 @@ export default function Library() {
           )}
           {!projects.length ? (
             <EmptyCollection title="Start your first session" description="Record a beat through your audio interface, then add vocals.">
-              <View style={{ width: '100%', maxWidth: sideBySide ? 590 * scale : 370 * scale, flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-                <Action
-                  icon={Cable}
-                  variant="primary"
-                  label="Connect gear"
-                  onPress={connectGear}
-                  style={sideBySide ? { flexGrow: 1, flexBasis: 165 * scale } : { width: '100%' }}
-                />
-                <Action
-                  icon={Mic}
-                  label="Record vocals"
-                  variant="outline"
-                  onPress={() => router.push('/capture?voice=1')}
-                  style={secondary}
-                />
-                <Action icon={Import} label="Import file" variant="outline" onPress={pickTrack} disabled={task.busy} style={secondary} />
-              </View>
-              <DemoAction disabled={task.busy} onPress={() => addTrack(openDemo)} />
+              <StartActions busy={task.busy} sideBySide={sideBySide} onImport={pickTrack} onDemo={() => addTrack(openDemo)} />
             </EmptyCollection>
           ) : (
             <>

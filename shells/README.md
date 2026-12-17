@@ -36,10 +36,21 @@ npm run dist:all     # macOS, Windows and Linux installers, from a Mac
 
 The same installers can be built on GitHub, each on the system it is for: run **Desktop installers** from the Actions tab, or push a tag such as `desktop-v1.0.0`. They are kept with the run for 14 days (`.github/workflows/desktop.yml`).
 
-The installers are not signed. Before giving them to anyone else:
+Signing:
 
-- **macOS** needs a Developer ID certificate and notarization, or Gatekeeper refuses to open the app. With the certificate in the keychain `electron-builder` signs by itself; notarization needs `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`.
-- **Windows** shows a SmartScreen warning until the installer is signed.
+- **macOS** is signed and notarized, so it opens without a Gatekeeper warning. `electron-builder` signs with the Developer ID certificate in the keychain, and asks Apple to notarize when these are set, using an App Store Connect API key:
+
+  ```sh
+  export APPLE_API_KEY=~/.appstoreconnect/AuthKey_<key id>.p8
+  export APPLE_API_KEY_ID=<key id>
+  export APPLE_API_ISSUER=$(cat ~/.appstoreconnect/issuer-id)
+  npm run dist
+  ```
+
+  Without them the app is signed but not notarized, and Gatekeeper refuses it on other Macs. The disk image itself is not signed; the app inside carries the notarization.
+
+  On GitHub the Mac app is signed and notarized only when the repository has these secrets: `MAC_CERTIFICATE` (the Developer ID certificate and its key, exported as a `.p12` and base64-encoded), `MAC_CERTIFICATE_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Without them the workflow builds it unsigned, as before.
+- **Windows** is not signed, and shows a SmartScreen warning until it is. That needs a code-signing certificate bought from a certificate authority, or Microsoft's Trusted Signing service.
 - **Linux** ships as an AppImage. An AppImage is not registered with the system by itself, so the `bounce://` link that ends a sign-in only reaches it once the user integrates it (AppImageLauncher, or a `.desktop` file that claims `x-scheme-handler/bounce`).
 
 Sign-in only comes back to a packaged app: run from source, the app does not claim `bounce://` links, so it leaves the system alone.

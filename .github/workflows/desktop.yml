@@ -1,6 +1,8 @@
 # Builds the desktop app's installers (shells/desktop) on each system it runs on.
 # Start it by hand from the Actions tab, or push a tag such as desktop-v1.0.0.
-# The installers are not signed; they are kept with the run for 14 days.
+# The Mac app is signed and notarized when the repository has the signing secrets listed in
+# shells/README.md; without them, and on Windows and Linux, the installers are not signed.
+# The installers are kept with the run for 14 days.
 name: Desktop installers
 
 on:
@@ -51,11 +53,33 @@ jobs:
         working-directory: shells/desktop
         run: npm test
 
-      - name: Build the installer
+      # Apple's notary service takes the API key as a file.
+      - name: Write the notarization key
+        if: runner.os == 'macOS' && env.HAS_SIGNING == 'true'
+        env:
+          HAS_SIGNING: ${{ secrets.MAC_CERTIFICATE != '' }}
+          KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          printf '%s' "$KEY" > "$RUNNER_TEMP/notary-key.p8"
+          echo "APPLE_API_KEY=$RUNNER_TEMP/notary-key.p8" >> "$GITHUB_ENV"
+
+      - name: Build the installer (signed Mac app)
+        if: runner.os == 'macOS' && env.HAS_SIGNING == 'true'
         working-directory: shells/desktop
         run: npx electron-builder --publish never
         env:
-          # No certificate here yet, so nothing is signed.
+          HAS_SIGNING: ${{ secrets.MAC_CERTIFICATE != '' }}
+          CSC_LINK: ${{ secrets.MAC_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+
+      - name: Build the installer (not signed)
+        if: runner.os != 'macOS' || env.HAS_SIGNING != 'true'
+        working-directory: shells/desktop
+        run: npx electron-builder --publish never
+        env:
+          HAS_SIGNING: ${{ secrets.MAC_CERTIFICATE != '' }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - uses: actions/upload-artifact@v4

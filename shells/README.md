@@ -56,7 +56,9 @@ npm run android      # open the project in Android Studio
 
 `ios/` and `android/` are real native projects and are kept in git. Edit them directly for anything native (permissions, link schemes, signing). `bridge.js` is the phone side of `window.wavfwdShell`.
 
-The app identifier is `com.stefanstudio.bounce` and the link scheme is `bounce`, the same as the Expo configuration in `../mobile/app.json`.
+The app identifier is `com.stefanstudio.wavfwd`. The link scheme is still `bounce`, as the server sends a sign-in back to `bounce://auth`.
+
+Sending the iOS app to TestFlight is in [`../store/ios/TestFlight.md`](../store/ios/TestFlight.md).
 
 `./scripts/assets.sh` remakes the icons and launch screens from the artwork in `../mobile/assets`. It rewrites `AndroidManifest.xml`; check the diff afterwards.
 

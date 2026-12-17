@@ -8,10 +8,10 @@ def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
 android {
-    namespace = "com.stefanstudio.bounce"
+    namespace = "com.stefanstudio.wavfwd"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.stefanstudio.bounce"
+        applicationId "com.stefanstudio.wavfwd"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
         versionName "1.0"

@@ -1,4 +1,4 @@
-package com.stefanstudio.bounce;
+package com.stefanstudio.wavfwd;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

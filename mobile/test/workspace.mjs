@@ -568,9 +568,7 @@ try {
     await size(1194, 834);
     await shot('mix');
     await tap('Share');
-    // The row's name runs into its state: it reads "Off" until someone signs in to Suno.
-    await tap('Send to SunoOff');
-    await tap('Preview full song for Suno');
+    await tap('Explore with Suno. Preview the song before anything is sent');
     await see('Beat + take 1 mix');
     await see('Sign in to Suno');
     await shot('suno-preview');

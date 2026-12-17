@@ -76,7 +76,6 @@ function Export() {
   const [sunoSent, setSunoSent] = useState<SunoSent | null>(null);
   // The user's Suno credits left, shown before a send. Read when the row opens.
   const [sunoLeft, setSunoLeft] = useState<number | null>(null);
-  const [sunoOpen, setSunoOpen] = useState(sunoPage);
   const [signedIn, setSignedIn] = useState(sunoSignedIn);
   const toSuno = () =>
     project &&
@@ -97,14 +96,14 @@ function Export() {
       }
     });
   useEffect(() => {
-    if (!sunoOpen || !signedIn || sunoLeft !== null) return;
+    if (!sunoPage || !signedIn || sunoLeft !== null) return;
     let live = true;
     sunoCredits().then(
       (left) => live && setSunoLeft(left),
       () => live && setSignedIn(false),
     );
     return () => void (live = false);
-  }, [sunoOpen, signedIn, sunoLeft]);
+  }, [sunoPage, signedIn, sunoLeft]);
   // A link friends can open to hear the song and leave notes at a moment in it.
   const [link, setLink] = useState<string | null>(null);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -406,14 +405,11 @@ function Export() {
           <View style={{ paddingBottom: 14 }}>{listening}</View>
         </Disclosure>
       )}
-      {sunoAvailable && (
-        <Disclosure title="Send to Suno" summary={sunoSent ? 'Sent' : suno.busy ? 'Sending' : signedIn ? 'Signed in' : 'Off'} open={sunoOpen} onToggle={() => setSunoOpen(!sunoOpen)}>
-          <View style={{ paddingBottom: 14 }}><Btn kind="outline" label="Preview full song for Suno" to="/export?suno=preview" /></View>
-        </Disclosure>
-      )}
       <Disclosure title="Credits and splits" summary={credits.length ? plural(credits.length, 'person', 'people') : 'None'} open={splitsOpen} onToggle={() => setSplitsOpen(!splitsOpen)} last>
         <View style={{ paddingBottom: 14 }}>{splits}</View>
       </Disclosure>
+      {/* The page is called Explore with Suno wherever it is opened from; sending is one of the things done on it. */}
+      {sunoAvailable && <RowLink title="Explore with Suno" summary={signedIn ? 'Signed in' : 'Preview the song before anything is sent'} to="/export?suno=preview" />}
       {project.saved && (
         <RowLink title="Change the cover art" to="/cover" />
       )}

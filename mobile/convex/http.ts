@@ -62,7 +62,9 @@ http.route({
     const notes = song.notes.map((n) => `<li><b data-at="${n.atSec}">${clock(n.atSec)}</b>${esc(n.text)} <small>${esc(n.name)}</small></li>`).join("");
     // Credited as the app credits it: the artist, then who made the beat.
     const credit = [song.artist, song.producer ? `Prod. ${song.producer}` : ""].filter(Boolean).join(" · ");
-    return html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(song.title)} · ${brand}</title><meta property="og:title" content="${esc(song.title)}"><meta property="og:description" content="${esc(credit)}">${song.coverUrl ? `<meta property="og:image" content="${esc(song.coverUrl)}">` : ""}<style>${style}</style>
+    // The picture a shared link shows: the song's cover, or WAVFWD's own when it has none.
+    const cardImage = song.coverUrl || (wavfwd ? "https://wavfwd.stefanstudio.com/social.jpg" : "");
+    return html(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(song.title)} · ${brand}</title><meta property="og:title" content="${esc(song.title)}"><meta property="og:description" content="${esc(credit)}">${cardImage ? `<meta property="og:image" content="${esc(cardImage)}"><meta name="twitter:card" content="summary_large_image">` : ""}<style>${style}</style>
 ${song.coverUrl ? `<div class="cover" style="background-image:url('${esc(song.coverUrl)}')"></div><div class="shade"></div>` : ""}
 <main${song.coverUrl ? ' class="over"' : ""}>
 <h1>${esc(song.title)}</h1><p>${esc(credit)}</p>

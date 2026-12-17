@@ -2,20 +2,20 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "bounce",
-      "runtimeExecutable": "/bin/zsh",
+      "name": "prototype",
+      "runtimeExecutable": "/bin/bash",
       "runtimeArgs": [
         "-c",
-        "source ~/.nvm/nvm.sh && nvm exec npm run dev"
+        "[ -s ~/.nvm/nvm.sh ] && source ~/.nvm/nvm.sh && nvm use >/dev/null; npm run dev"
       ],
       "port": 5183
     },
     {
-      "name": "bounce-phone",
-      "runtimeExecutable": "/bin/zsh",
+      "name": "prototype-phone",
+      "runtimeExecutable": "/bin/bash",
       "runtimeArgs": [
         "-c",
-        "source ~/.nvm/nvm.sh && nvm exec npm run dev:phone"
+        "[ -s ~/.nvm/nvm.sh ] && source ~/.nvm/nvm.sh && nvm use >/dev/null; npm run dev:phone"
       ],
       "port": 5184,
       "url": "https://localhost:5184",
@@ -23,7 +23,7 @@
     },
     {
       "name": "mobile-web",
-      "runtimeExecutable": "/bin/zsh",
+      "runtimeExecutable": "/bin/bash",
       "runtimeArgs": [
         "-c",
         "cd mobile && npx expo start --web --port 8081"
@@ -32,7 +32,7 @@
     },
     {
       "name": "mobile-server",
-      "runtimeExecutable": "/bin/zsh",
+      "runtimeExecutable": "/bin/bash",
       "runtimeArgs": [
         "-c",
         "cd mobile && PATH=/opt/homebrew/opt/node@26/bin:$PATH npx convex dev"
@@ -41,7 +41,7 @@
     },
     {
       "name": "mobile-phone",
-      "runtimeExecutable": "/bin/zsh",
+      "runtimeExecutable": "/bin/bash",
       "runtimeArgs": [
         "-c",
         "cd mobile && npm run serve:phone"

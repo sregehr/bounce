@@ -1,0 +1,40 @@
+{
+  "name": "wavfwd-desktop",
+  "productName": "WAVFWD",
+  "version": "1.0.0",
+  "description": "WAVFWD for Windows, macOS and Linux",
+  "author": "Stefan Regehr",
+  "private": true,
+  "main": "main.mjs",
+  "scripts": {
+    "web": "node scripts/web.mjs",
+    "start": "electron .",
+    "dev": "npm run web && electron .",
+    "test": "node scripts/smoke.mjs",
+    "pack": "npm run web && electron-builder --dir",
+    "dist": "npm run web && electron-builder",
+    "dist:all": "npm run web && electron-builder --mac --win --linux"
+  },
+  "devDependencies": {
+    "electron": "^45.8.0",
+    "electron-builder": "^26.18.0",
+    "puppeteer-core": "^25.17.0"
+  },
+  "build": {
+    "appId": "com.stefanstudio.wavfwd",
+    "productName": "WAVFWD",
+    "directories": { "output": "release", "buildResources": "build" },
+    "files": ["main.mjs", "preload.cjs", "web/**/*"],
+    "protocols": [{ "name": "WAVFWD", "schemes": ["bounce"] }],
+    "mac": {
+      "category": "public.app-category.music",
+      "target": ["dmg", "zip"],
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": { "NSMicrophoneUsageDescription": "WAVFWD records your beats and vocals." }
+    },
+    "win": { "target": ["nsis"] },
+    "linux": { "target": ["AppImage"], "category": "AudioVideo" }
+  }
+}

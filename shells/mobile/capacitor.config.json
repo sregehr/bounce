@@ -1,0 +1,9 @@
+{
+  "appId": "com.stefanstudio.bounce",
+  "appName": "WAVFWD",
+  "webDir": "www",
+  "backgroundColor": "#090a0a",
+  "server": {
+    "allowNavigation": ["suno.com", "*.suno.com"]
+  }
+}

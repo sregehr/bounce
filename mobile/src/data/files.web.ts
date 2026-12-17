@@ -1,9 +1,12 @@
 // Handing finished files to the user, in a browser.
+import { shell } from '@/shell';
+
 import { crc32, zipFrame } from './zip';
 
 export type OutFile = { name: string; data: ArrayBuffer | Blob; type: string };
 
 const asFile = (f: OutFile) => new File([f.data], f.name, { type: f.type });
+const asBlob = (f: OutFile) => (f.data instanceof Blob ? f.data : new Blob([f.data], { type: f.type }));
 
 function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
@@ -42,12 +45,15 @@ export async function oneFile(files: OutFile[], bundle = 'WAVFWD export'): Promi
  */
 export async function saveFiles(files: OutFile[], bundle = 'WAVFWD export'): Promise<string> {
   const f = await oneFile(files, bundle);
-  download(f.name, f.data instanceof Blob ? f.data : new Blob([f.data], { type: f.type }));
+  // A phone app's page has no downloads folder, so the shell around it writes the file.
+  if (shell?.saveFile) await shell.saveFile({ name: f.name, data: asBlob(f), type: f.type });
+  else download(f.name, asBlob(f));
   return f.name;
 }
 
 /** True when the browser can hand files to its share sheet. */
 export function canShareFiles() {
+  if (shell?.shareFiles) return true;
   try {
     return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([new Uint8Array(1)], 'a.wav', { type: 'audio/wav' })] });
   } catch {
@@ -61,6 +67,7 @@ export function canShareFiles() {
  * are ready, and calling this again straight from a tap will work.
  */
 export async function shareFiles(files: OutFile[], title: string): Promise<'shared' | 'saved' | 'cancelled' | 'blocked'> {
+  if (shell?.shareFiles) return shell.shareFiles(files.map((f) => ({ name: f.name, data: asBlob(f), type: f.type })), title);
   const list = files.map(asFile);
   if (typeof navigator.canShare === 'function' && navigator.canShare({ files: list })) {
     try {

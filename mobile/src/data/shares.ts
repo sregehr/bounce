@@ -24,8 +24,9 @@ export type Note = { atSec: number; name: string; text: string; at: number };
 
 const owner = () => ({ deviceId: getLibrary().settings.deviceId, secret: getLibrary().settings.deviceSecret });
 // The site built for wavfwd.stefanstudio.com passes /s/<code> through to the server (worker.js), so there a link carries
-// the page's own address. Anywhere else, such as a dev server or the phone app, it is the server's address.
-const here = process.env.EXPO_PUBLIC_LINKS_HERE && typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : '';
+// the page's own address. The installed apps are built with that site's address (EXPO_PUBLIC_LINKS_ORIGIN), as
+// their own is no use to anyone else. Anywhere else, such as a dev server, it is the server's address.
+const here = process.env.EXPO_PUBLIC_LINKS_ORIGIN || (process.env.EXPO_PUBLIC_LINKS_HERE && typeof window !== 'undefined' && window.location?.origin?.startsWith('http') ? window.location.origin : '');
 const linkFor = (token: string) => `${here || site}/s/${token}`;
 
 /** The longest side of the picture sent with a link: sharp on a phone held upright, and a fraction of the photo's size. */

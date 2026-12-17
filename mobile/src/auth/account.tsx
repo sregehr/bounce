@@ -11,6 +11,7 @@ import { Btn, Card, Muted, NavLink, Txt } from '@/ui/kit';
 import { useTask } from '@/ui/hooks';
 import { C } from '@/ui/theme';
 import { signOutOfSuno } from '@/data/suno';
+import { shell } from '@/shell';
 
 import { siteUrl } from './backend';
 import { openSignIn, RETURN_PATH } from './open';
@@ -30,7 +31,9 @@ const WHY: Record<OauthFlowError['error'], string> = {
 
 /**
  * The Google and Apple buttons. In a browser the page leaves for the provider and comes back
- * to `returnTo` (or to where it was); on a phone it happens in a sheet over the app.
+ * to `returnTo` (or to where it was); on a phone it happens in a sheet over the app. The
+ * installed web app (see shell.ts) cannot be come back to by address, so it comes back through
+ * the server like a phone, and its shell reopens the page with what came back.
  */
 export function SignIn({ returnTo }: { returnTo?: string }) {
   const methods = useQuery(api.users.methods);
@@ -42,7 +45,8 @@ export function SignIn({ returnTo }: { returnTo?: string }) {
 
   const start = (signIn: typeof google.signIn) =>
     task.run(async () => {
-      const started = await signIn({ redirectTo: web ? (returnTo ? window.location.origin + returnTo : undefined) : siteUrl + RETURN_PATH });
+      const viaServer = siteUrl + RETURN_PATH + (shell && returnTo ? `?to=${encodeURIComponent(returnTo)}` : '');
+      const started = await signIn({ redirectTo: web && !shell ? (returnTo ? window.location.origin + returnTo : undefined) : viaServer });
       if (started.status === 'error') throw new Error('Sign-in could not be started. Check the connection and try again.');
       if (web) {
         // The page is on its way to the provider; keep the buttons busy until it goes.

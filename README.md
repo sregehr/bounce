@@ -6,7 +6,7 @@ WAVFWD is a pocket recording studio that runs in the browser. Capture a beat str
 
 <img src="mobile/assets/wavfwd/mpc-sample-print.jpg" alt="WAVFWD gear print of a sampler" width="360">
 
-The app is built with Expo, so one codebase serves the web today and the phone apps later. The production audio path currently runs on the web only; the iPhone build still uses stand-ins for audio, storage and sharing.
+The app is built with Expo, and the production audio path runs on the web. The installed apps for Windows, macOS, Linux, iPhone and Android are that same web app inside a thin shell (see [shells/README.md](shells/README.md)). The Expo phone build still uses stand-ins for audio, storage and sharing.
 
 ## What it does
 
@@ -59,6 +59,8 @@ The Worker ([worker.js](worker.js)) serves the built app and forwards two kinds 
 | `mobile/convex` | The server: sign-in, users, AI covers, backup, sync, listening links and the schema |
 | `mobile/modules/bounce-audio` | A native iOS audio module from an early spike, not yet used by the app |
 | `mobile/test` | Unit tests and headless-browser journeys |
+| `shells/desktop` | The Windows, macOS and Linux app: the web app in an Electron window |
+| `shells/mobile` | The iPhone and Android app: the web app in a Capacitor shell, with its native projects |
 | `worker.js`, `wrangler.jsonc` | The Cloudflare Worker in front of the site |
 | `docs/` | The product workflow, the roadmap plan and the gear illustration prompts |
 | `src/`, `index.html`, `vite.config.ts` | The original Vite prototype, kept separate from the app |
@@ -140,6 +142,7 @@ The original Bounce site is a separate Worker that shares the same Convex backen
 
 ## More documentation
 
+- [shells/README.md](shells/README.md): building, testing and signing the installed apps.
 - [docs/WAVFWD.md](docs/WAVFWD.md): the studio workflow, recording rules, screen states and validation.
 - [mobile/README.md](mobile/README.md): running, configuring and testing the app in more detail.
 - [docs/reach-plan.md](docs/reach-plan.md): the plan for each roadmap item.

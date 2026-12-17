@@ -1,0 +1,5 @@
+node_modules/
+# The web app and icon are copied in from ../../mobile by `npm run web`.
+web/
+build/icon.png
+release/

@@ -4,6 +4,7 @@ import { actionDir, percentText, positionText, stepFraction, stepFrequency, step
 import { GearSignal } from '../src/engine/gearSignal';
 import { gearChannels, gearFallback } from '../src/engine/gear';
 import { db } from '../src/ui/theme';
+import { barLabel, leastSection, nudgeSection, sectionAt, snapSection, type Range } from '../src/ui/section';
 
 let failed = 0;
 const assert = {
@@ -20,6 +21,63 @@ function test(name: string, run: () => void) {
     console.log(`FAIL ${name}: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
+
+// 120 BPM: a beat every half second and a bar every two, so the sums below are exact.
+const near = (got: Range, want: Range) => {
+  if (Math.abs(got[0] - want[0]) > 1e-6 || Math.abs(got[1] - want[1]) > 1e-6) throw new Error(`got ${got.join('–')}, wanted ${want.join('–')}`);
+};
+test('a new section starts on the bar under the playhead and runs four bars', () => {
+  near(sectionAt(5.3, 60, 120), [4, 12]);
+  near(sectionAt(4, 60, 120), [4, 12]);
+  near(sectionAt(0.4, 60, 120), [0, 8]);
+});
+test('near the end it stops at the end of the track, and starts a bar sooner when the last bar has no room', () => {
+  near(sectionAt(55, 60, 120), [54, 60]);
+  near(sectionAt(20.5, 20.6, 120), [18, 20.6]);
+});
+test('at a tempo that is not a round number the start is still a whole number of bars', () => {
+  const bar = 240 / 92;
+  near(sectionAt(bar * 3 + 0.01, 60, 92), [bar * 3, bar * 7]);
+  near(sectionAt(bar * 3 - 0.01, 60, 92), [bar * 2, bar * 6]);
+});
+test('an edge moves one beat at a time and stays on the beat', () => {
+  near(nudgeSection([4, 12], 0, 1, 60, 120), [4.5, 12]);
+  near(nudgeSection([4, 12], 0, -1, 60, 120), [3.5, 12]);
+  near(nudgeSection([4, 12], 1, 1, 60, 120), [4, 12.5]);
+  near(nudgeSection([4, 12], 1, -1, 60, 120), [4, 11.5]);
+});
+test('an end resting on the end of the track goes back to the last beat, then forward to the end again', () => {
+  near(nudgeSection([18, 20.6], 1, -1, 20.6, 120), [18, 20.5]);
+  near(nudgeSection([18, 20.5], 1, 1, 20.6, 120), [18, 20.6]);
+  near(nudgeSection([18, 20.6], 1, 1, 20.6, 120), [18, 20.6]);
+});
+test('the edges stop at the start of the track and a second apart, in whole beats', () => {
+  near(nudgeSection([0, 8], 0, -1, 60, 120), [0, 8]);
+  near(nudgeSection([7, 8], 0, 1, 60, 120), [7, 8]);
+  near(nudgeSection([7, 8], 1, -1, 60, 120), [7, 8]);
+  assert.equal(Math.abs(leastSection(60, 92) - (60 / 92) * 2) < 1e-9, true);
+});
+test('a dragged edge lands on the nearest beat, or on the end of the track when that is nearer', () => {
+  near(snapSection([4, 12], [5.2, 12], 60, 120), [5, 12]);
+  near(snapSection([4, 12], [4, 9.8], 60, 120), [4, 10]);
+  near(snapSection([4, 12], [11.9, 12], 60, 120), [11, 12]);
+  near(snapSection([4, 12], [4, 20.58], 20.6, 120), [4, 20.6]);
+  near(snapSection([4, 12], [4, 20.3], 20.6, 120), [4, 20.5]);
+});
+test('without a tempo a section is ten seconds and its edges move in half seconds, as before', () => {
+  near(sectionAt(5.3, 60, null), [5.3, 15.3]);
+  near(sectionAt(59.8, 60, null), [59, 60]);
+  near(nudgeSection([5.3, 15.3], 0, 1, 60, null), [5.8, 15.3]);
+  near(nudgeSection([5.3, 6.3], 1, -1, 60, null), [5.3, 6.3]);
+  near(snapSection([5.3, 15.3], [6.1, 15.3], 60, null), [6.1, 15.3]);
+});
+test('an edge says which bar and beat it is on', () => {
+  assert.equal(barLabel(0, 120), 'Bar 1');
+  assert.equal(barLabel(4, 120), 'Bar 3');
+  assert.equal(barLabel(5, 120), 'Bar 3.3');
+  assert.equal(barLabel(20.6, 120), null);
+  assert.equal(barLabel(4, null), null);
+});
 
 test('the system interface stays selected regardless of brand, with any interface available as a mic fallback', () => {
   const mic = {deviceId: 'mic', label: 'Built-in Microphone'};

@@ -9,6 +9,7 @@ import type { useSong } from '@/data/song';
 import { loopSeconds } from '@/data/studio';
 import { Action } from './Actions';
 import { Muted, SeekTrack, Txt, s } from './kit';
+import { barLabel, leastSection, nudgeSection, sectionAt, snapSection } from './section';
 import { C, clock, timecode } from './theme';
 
 export function Timeline({ project, song, folded, preview }: { preview: boolean; folded: boolean; project: Project; song: ReturnType<typeof useSong> }) {
@@ -67,11 +68,12 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
             ? {
                 from: start / duration,
                 to: end / duration,
-                // A section is at least a second long, as it is when set from the buttons below.
-                min: Math.min(1, 1 / duration),
+                // A section is at least about a second long, as it is when set from the buttons below.
+                min: leastSection(duration, beat.bpm) / duration,
+                // A dragged edge lands on the nearest beat when the beat has a tempo.
                 onChange: (from, to) => {
                   practice(false);
-                  select([from * duration, to * duration]);
+                  select(snapSection([start, end], [from * duration, to * duration], duration, beat.bpm));
                 },
               }
             : undefined
@@ -83,9 +85,10 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
       />
     </View>
   );
-  const adjust = (index: number, delta: number) => {
+  // One beat at a time when the beat has a tempo, half a second when it has none.
+  const adjust = (index: 0 | 1, dir: 1 | -1) => {
     practice(false);
-    select(index ? [start, Math.min(duration, Math.max(start + 1, end + delta))] : [Math.max(0, Math.min(end - 1, start + delta)), end]);
+    select(nudgeSection([start, end], index, dir, duration, beat.bpm));
   };
   return (
     <View style={{ gap: 8 }}>
@@ -102,8 +105,8 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
             label={range ? 'Clear section' : 'Select section'}
             onPress={() => {
               practice(false);
-              const at = Math.min(duration - 1, t.position);
-              select(range ? null : [at, Math.min(duration, at + 10)]);
+              // Four bars from the start of the bar under the playhead, or ten seconds when there is no tempo.
+              select(range ? null : sectionAt(t.position, duration, beat.bpm));
             }}
           />
         )}
@@ -150,11 +153,14 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
           <View style={[s.row, s.between, { gap: 0, flexWrap: 'wrap' }]}>
             {range.map((time, i) => (
               <View key={i} style={[s.row, { gap: 0 }]}>
-                <Action compact icon={Minus} label={(i ? 'End' : 'Start') + ' earlier'} onPress={() => adjust(i, -0.5)} />
-                <Txt w="clock" size={16}>
-                  {timecode(time)}
-                </Txt>
-                <Action compact icon={Plus} label={(i ? 'End' : 'Start') + ' later'} onPress={() => adjust(i, 0.5)} />
+                <Action compact icon={Minus} label={(i ? 'End' : 'Start') + ' earlier'} onPress={() => adjust(i ? 1 : 0, -1)} />
+                <View style={{ alignItems: 'center' }}>
+                  <Txt w="clock" size={16}>
+                    {timecode(time)}
+                  </Txt>
+                  {!!beat.bpm && <Muted size={12}>{barLabel(time, beat.bpm) ?? 'End of track'}</Muted>}
+                </View>
+                <Action compact icon={Plus} label={(i ? 'End' : 'Start') + ' later'} onPress={() => adjust(i ? 1 : 0, 1)} />
               </View>
             ))}
           </View>

@@ -567,12 +567,15 @@ try {
     await target('Save release');
     await size(1194, 834);
     await shot('mix');
-    await tap('Rework');
-    await shot('rework');
-    await tap('Preview for Suno');
+    await tap('Share');
+    // The row's name runs into its state: it reads "Off" until someone signs in to Suno.
+    await tap('Send to SunoOff');
+    await tap('Preview full song for Suno');
     await see('Beat + take 1 mix');
     await see('Sign in to Suno');
     await shot('suno-preview');
+    // The preview sits on top of the Share sheet it was opened from, so each is closed in turn.
+    await tap('Close');
     await tap('Close');
     await page.waitForSelector('[role="dialog"]', { hidden: true });
     await tap('Mix');
@@ -734,8 +737,8 @@ try {
     await tap('Use as lead');
     await sleep(700);
     assert.equal((await current()).takeId, p.takes[0].id);
-    await tap('Rework');
-    await tap('Repeating arrangement');
+    await tap('Record');
+    await tap('Recording options');
     await tap('8 bars');
     await shot('arrange');
     await sleep(600);
@@ -771,8 +774,6 @@ try {
     await tap('Takes');
     await shot('takes');
     await tap('Pause');
-    await tap('Rework');
-    await shot('rework');
     await tap('Share');
     await see('Share clip');
     await shot('share');

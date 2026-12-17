@@ -304,7 +304,7 @@ function Export() {
   const changed = params.source && (params.source !== project.id || params.version !== soundKey(project));
   const sunoPart = sunoAvailable && (
     <View style={{ gap: 8 }}>
-      {!!changed && <Txt color={C.recText}>The selected recording changed during sign-in. Nothing was sent. Return to Rework to choose a version.</Txt>}
+      {!!changed && <Txt color={C.recText}>The selected recording changed during sign-in. Nothing was sent. Go back to the session to choose a version.</Txt>}
       <Muted size={13}>{sunoSent ? (sunoSent.ready ? 'It is in your Suno library, with the lyrics written out from the vocals.' : 'Suno has it and is still working on it. It shows up in your library when it is done.') : 'Send the audio and title to your Suno library. Open it there to make a new version with AI. Generating music may use Suno credits.'}</Muted>
       {signedIn && (sunoSent?.used != null || sunoLeft !== null) && (
         <Txt size={13} w="medium" color={C.muted}>

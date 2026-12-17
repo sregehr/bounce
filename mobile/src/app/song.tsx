@@ -33,9 +33,7 @@ import { Mic, Repeat2, Share, SkipBack, Undo2 } from 'lucide-react-native';
 import { Action, Tabs } from '@/ui/Actions';
 import { Workspace } from '@/ui/TabBar';
 import { MixPanel } from '@/ui/MixPanel';
-import { RemixPrompt } from '@/ui/RemixPrompt';
 import { Timeline } from '@/ui/Timeline';
-import { sunoAvailable } from '@/data/suno';
 import { C, clock, dayLabel, timecode } from '@/ui/theme';
 import { useWide } from '@/ui/wide';
 import { LyricSizeControls, lyricScroll, useLyricPanel, useLyricStyle } from '@/ui/LyricSize';
@@ -47,7 +45,7 @@ const ROLE_LABEL = { double: 'Double', adlib: 'Ad-lib', hook: 'Hook' } as const;
 // One colour per take, so a bar borrowed from another take reads at a glance.
 const TINTS = ['#dfff22', '#7cc4ff', '#9be28a', '#ff8fb1', '#c9a6ff', '#ffd66b'];
 
-const SONG_TABS = ['Takes', 'Lyrics', 'Mix', 'Rework'] as const;
+const SONG_TABS = ['Takes', 'Lyrics', 'Mix'] as const;
 
 /** The song being worked on: its beat, every take recorded over it, and its lyrics. Picking a take here is what Mix then shapes. */
 export default function Song() {
@@ -445,21 +443,6 @@ function Session({ project, mix }: { project: NonNullable<ReturnType<typeof useP
       {tab === 'Mix' && <MixPanel project={project} song={song} />}
       {/* On a phone Mix ends with its own Save release (MixPanel), so this one is for Takes alone. */}
       {!wide && tab === 'Takes' && <Btn kind="outline" label="Save release" to="/cover?finish=1" />}
-      {tab === 'Rework' && (
-        <>
-          <RemixPrompt project={project} />
-          <Action
-            icon={Share}
-            variant="primary"
-            label={sunoAvailable ? 'Preview for Suno' : 'Export audio'}
-            onPress={() => router.push(sunoAvailable ? '/export?suno=preview' : '/export')}
-          />
-          <Muted size={13}>The full mix and title go to Suno only after you confirm. Paste your prompt separately.</Muted>
-          {!project.beat.voiceOnly && (
-            <Action icon={Repeat2} variant="outline" label="Repeating arrangement" onPress={() => router.push('/vocals?arrange=1')} />
-          )}
-        </>
-      )}
     </>
   );
   const pad = wide ? 30 : lyricPanel.padding;

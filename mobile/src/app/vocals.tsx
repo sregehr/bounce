@@ -204,9 +204,9 @@ export default function Vocals() {
     };
   });
 
-  const params = useLocalSearchParams<{ start?: string; end?: string; lead?: string; arrange?: string }>();
-  const [arranging, arrange] = useState(!!params.arrange);
-  const [setup, showSetup] = useState(!!params.arrange);
+  const params = useLocalSearchParams<{ start?: string; end?: string; lead?: string }>();
+  const [arranging, arrange] = useState(false);
+  const [setup, showSetup] = useState(false);
   const previewId = `rehearse:${project?.id}:${project?.loop.bars}:${project?.loop.startBar}:${params.start}:${params.end}`;
   const rehearsal = useTransport(previewId);
   useEffect(() => {
@@ -216,14 +216,14 @@ export default function Vocals() {
       if (playing === previewId || playing === 'booth:' + id) stopTransport();
     };
   }, [previewId, project?.id]);
-  // Advanced arrangements belong to the explicit Rework entry, never a new
-  // full-track recording. A stored take always retains its own arrangement.
+  // A repeating arrangement is chosen under Recording options each time, so the recorder
+  // always opens on the full track. A stored take always retains its own arrangement.
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!onScreen || !project || opened.current === project.id) return;
-    if (!params.arrange && project.loop.bars) patchProject(project.id, { loop: { bars: 0, startBar: 0 } }, false);
+    if (project.loop.bars) patchProject(project.id, { loop: { bars: 0, startBar: 0 } }, false);
     opened.current = project.id;
-  }, [onScreen, params.arrange, project]);
+  }, [onScreen, project]);
   const start = Number(params.start),
     end = Number(params.end);
   const section =

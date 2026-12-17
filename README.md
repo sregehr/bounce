@@ -17,7 +17,7 @@ The app is built with Expo, and the production audio path runs on the web. The i
 - **Mix and master.** Vocal, beat and master chains with presets, undo and redo. Compare renders the current sound against three alternative master styles.
 - **Finish a release.** Add a title, credits and a cover made from a photo, a drawn scene, or an AI scene from a description.
 - **Share it.** Download WAV files or stems, send a listening link where people can leave timed notes, or render a snippet video with timed lyrics.
-- **Rework with Suno.** Optionally send a mastered WAV and title to Suno after a preview.
+- **Explore with Suno.** Optionally send a mastered WAV and title to Suno after a preview.
 - **Keep it safe.** Everything is saved in the browser first. Backup, opt-in sync between devices, version history and a 30-day recently deleted list are layered on top. A failed save holds the audio for retry or WAV export.
 
 The full product workflow, screen by screen, is in [docs/WAVFWD.md](docs/WAVFWD.md).

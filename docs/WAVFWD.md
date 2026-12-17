@@ -8,7 +8,7 @@ Library combines sessions and releases. Tap artwork to hear a preview, or the ti
 
 Connect gear is the primary action on Welcome and in the Library. It opens the input controls so you can capture a beat from any available audio interface, then add vocals. In the empty Library, Record vocals opens the microphone controls, where Import backing track sets up a full-track take. Import file opens the file picker directly. Selecting audio opens a new session. Cancelling leaves you in the Library. Once you have sessions or releases, Connect gear and Import file stay in the Library header.
 
-In Session, the transport stays visible. Takes, Lyrics, Mix and Rework share playback. Record opens the dedicated vocal controls. Share works directly from a session. Save release creates a separate version with an optional cover. Existing paths for the player, recorder, mixer and export sheets remain valid.
+In Session, the transport stays visible. Takes, Lyrics and Mix share playback. Record opens the dedicated vocal controls. Share works directly from a session. Save release creates a separate version with an optional cover. Existing paths for the player, recorder, mixer and export sheets remain valid.
 
 ## From sampler to vocal
 
@@ -17,7 +17,7 @@ In Session, the transport stays visible. Takes, Lyrics, Mix and Rework share pla
 3. **Check the channels.** Keep stereo for a stereo beat. For a single cable, pick Left or Right to send that input to both sides. With more than two channels, choose a pair to keep it fixed or use Auto. In Auto, Start on sound keeps listening across pairs until the first hit, then holds that pair through the recording. Start now keeps the current pair. Reopening the input resets routing.
 4. **Start on sound** waits for the first signal, so stop the test playback and cue the beat first. **Start now** records immediately. **Listen for a moment** keeps a temporary history.
 5. **Stop & review** saves the beat and opens the session for review. **Stop & add vocals** saves the beat, releases the sampler input and opens the full-track vocal recorder. When several inputs are available, tap the device name beside the vocal meter to change microphones. Gear and mic preferences are separate. A failed save keeps the audio available for retry or WAV export.
-6. **Write lyrics** opens the focused editor. Return with Record and sing over the full beat. At the end, the visible recorder owns the take even if an earlier recorder is still in the navigation stack. **Mix it** opens Mix. On a phone, Save release is available from Mix and Takes. Rework provides an optional preview before sending to Suno.
+6. **Write lyrics** opens the focused editor. Return with Record and sing over the full beat. At the end, the visible recorder owns the take even if an earlier recorder is still in the navigation stack. **Mix it** opens Mix. On a phone, Save release is available from Mix and Takes. Share provides an optional preview before sending to Suno.
 
 ### Recording regression checks
 
@@ -41,7 +41,7 @@ Edit lyrics opens the session editor with the cursor in the text. The size contr
 - Start on the full backing track at zero. Stopping early leaves the rest of the backing in the song. A voice-only session uses a silent timing track equal to the first recording and stores the actual vocal as take one.
 - Under Connect gear, select Start on sound, Start now, or Listen for a moment. Listening holds at most a minute of stereo audio plus a block. Keep copies the last 15, 30 or 60 seconds available before trimming. The input continues until stopped. Unsaved history clears on stop or disconnect.
 - Select section starts on the bar under the playhead and runs four bars. Each edge moves one beat at a time, and a dragged edge lands on the nearest beat. Bars are counted from the start of the beat at its tempo, and the end can also rest on the end of the track. Without a tempo, the section starts at the playhead, runs ten seconds and moves in half seconds. Practice repeats the selected range on the playback clock. A full-track lead without bar swaps also offers Replace vocal. It preserves the original take and the unselected audio, uses up to two seconds of lead-in and crossfades within the selected range. Stopping early preserves the old tail. A practice selection never limits sharing.
-- Rework → Repeating arrangement and the recorder’s advanced options retain the older 8 and 16 bar recording workflow. Only takes made this way repeat their selected backing until the longest stacked vocal ends, rounded to a bar. Changing the next recording mode never rewrites a take.
+- The recorder’s Recording options retain the older 8 and 16 bar recording workflow. Only takes made this way repeat their selected backing until the longest stacked vocal ends, rounded to a bar. Changing the next recording mode never rewrites a take.
 - Auditioning another take preserves the lead. Use as lead commits the choice. A project with best-bar edits still supports its original bar editor.
 - The session collapses the 224-point rail below 1312 points of available width, stacks the inspector below 960, and shortens the timeline on phones while editing. The narrowest layouts retain a fixed transport and scrollable controls.
 
@@ -74,7 +74,7 @@ flowchart LR
 
 - **One working beat.** Switching beats changes the project under Record, Takes and Mix. A beat can be mastered without a vocal. Recording a new version reopens the original beat. Deleting a finished version leaves the underlying source available.
 - **One saved mix per project.** The normal editor saves changes as you go. Compare renders the current sound and three alternative master styles on demand, using the existing DSP. Closing a preview is reversible because it makes no change. Keeping one replaces just the master settings and clears its manual chain override in one undo step.
-- **Creative tools.** Cover scenes use the existing photo workflow. Rework saves prompt edits by direction with the project. These follow normal library backup settings. Copy the text separately. Suno receives a full mastered WAV and title only when explicitly sent. Sign-in returns to preview with a source and version check. A changed source requires a new preview.
+- **Creative tools.** Cover scenes use the existing photo workflow. The Suno preview, opened from Share or a finished release, saves prompt edits by direction with the project. These follow normal library backup settings. Copy the text separately. Suno receives a full mastered WAV and title only when explicitly sent. Sign-in returns to preview with a source and version check. A changed source requires a new preview.
 - **Capture comes first.** When a live recording or unsaved capture is held, the top and bottom navigation step aside. Failed writes keep the audio available for retry or WAV download. The dedicated capture recovery screen requires a second tap to discard.
 
 ## Interaction and state inventory

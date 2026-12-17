@@ -39,7 +39,7 @@ xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist store/ios/
   -exportPath /tmp/wavfwd-upload -allowProvisioningUpdates
 ```
 
-The build is eligible for the App Store as well as TestFlight, and uploads with symbols. Uploading submits nothing for review. After Apple has processed it, add it to the internal group in App Store Connect → WAVFWD → TestFlight.
+The build is eligible for the App Store as well as TestFlight, and uploads with symbols. Uploading submits nothing for review. The internal group "Stefan – Internal" (App Store Connect → WAVFWD → TestFlight) has automatic distribution on, so each build reaches its testers once Apple has processed it, with nothing to add by hand.
 
 The app declares that it uses no non-exempt encryption (`ITSAppUsesNonExemptEncryption` is false in `Info.plist`): it only makes HTTPS calls and uses the system's own hashing. Review that if an SDK is added.
 
@@ -56,4 +56,4 @@ The app declares that it uses no non-exempt encryption (`ITSAppUsesNonExemptEncr
 
 | Date | Version | Build | Result |
 | --- | --- | --- | --- |
-| 16 December 2026 | 1.0 | 1 | Uploaded after the app record was created. Not yet added to a TestFlight group. |
+| 16 December 2026 | 1.0 | 1 | Uploaded after the app record was created. In the new "Stefan – Internal" group, with Stefan invited as its tester. |

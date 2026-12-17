@@ -57,3 +57,4 @@ The app declares that it uses no non-exempt encryption (`ITSAppUsesNonExemptEncr
 | Date | Version | Build | Result |
 | --- | --- | --- | --- |
 | 16 December 2026 | 1.0 | 1 | Uploaded after the app record was created. In the new "Stefan – Internal" group, with Stefan invited as its tester. |
+| 17 December 2026 | 1.0 | 2 | Uploaded. Adds the iPhone tab bar, the fix for the header under the status bar, the bundled demo song, and tap, drag and edge grips on waveforms. |

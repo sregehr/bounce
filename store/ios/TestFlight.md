@@ -8,7 +8,7 @@ WAVFWD for iPhone and iPad is the Capacitor app in `shells/mobile`. It goes to T
 | Team | Stefan Regehr (`QD525UKLKX`), automatic signing |
 | Scheme | `App`, generic iOS device |
 | Devices | iPhone and iPad, iOS 16 or later |
-| Sign-in link | `bounce://auth`, unchanged from the web app's server |
+| Sign-in link | `wavfwd://auth` from build 3 on. Builds 1 and 2 use `bounce://auth`, which the server still answers. |
 
 The Mac is not part of this record yet. The Electron desktop app uses the same bundle ID, so decide which of the two is the Mac App Store app before adding the platform.
 

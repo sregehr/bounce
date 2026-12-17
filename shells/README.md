@@ -7,7 +7,7 @@ The installed apps are the web app from [`../mobile`](../mobile) inside a thin s
 | `desktop/` | Electron | Windows, macOS, Linux |
 | `mobile/` | Capacitor | iPhone, iPad, Android |
 
-Both use one build of the web app, made by `npm run build:shell` in `../mobile`. It points at the live server; set `BOUNCE_SERVER_URL` to build against another (see `../mobile/scripts/build-shell.mjs`).
+Both use one build of the web app, made by `npm run build:shell` in `../mobile`. It points at the live server; set `WAVFWD_SERVER_URL` to build against another (see `../mobile/scripts/build-shell.mjs`).
 
 You need Node 24 or newer (`nvm use` at the repository root picks up Node 26), and `npm install` run once in `../mobile`.
 
@@ -15,7 +15,7 @@ You need Node 24 or newer (`nvm use` at the repository root picks up Node 26), a
 
 The web app finds out it is installed from `window.wavfwdShell` (`../mobile/src/shell.ts`). A shell does three things a browser tab gets from the site:
 
-- **Sign-in.** Google and Apple sign-in open in the system browser, and come back to the app as a `bounce://auth` link through the server (`../mobile/convex/http.ts`). The shell reopens the page with the one-time code, and the app finishes as it does in a browser. No server setting changes: the server already accepts its own address as a place to come back to.
+- **Sign-in.** Google and Apple sign-in open in the system browser, and come back to the app as a `wavfwd://auth` link through the server (`../mobile/convex/http.ts`). The shell reopens the page with the one-time code, and the app finishes as it does in a browser. No server setting changes: the server already accepts its own address as a place to come back to.
 - **Saving files.** On a computer a download goes straight to the Downloads folder. On a phone the file is written to the app's Documents folder (the WAVFWD folder in Files on an iPhone), and sharing opens the system share sheet.
 - **Send to Suno.** On a computer the calls to `/suno-api/...` are passed on to Suno by the shell, as `../worker.js` does for the site.
 
@@ -51,9 +51,9 @@ Signing:
 
   On GitHub the Mac app is signed and notarized only when the repository has these secrets: `MAC_CERTIFICATE` (the Developer ID certificate and its key, exported as a `.p12` and base64-encoded), `MAC_CERTIFICATE_PASSWORD`, `APPLE_API_KEY` (the contents of the `.p8` file), `APPLE_API_KEY_ID` and `APPLE_API_ISSUER`. Without them the workflow builds it unsigned, as before.
 - **Windows** is not signed, and shows a SmartScreen warning until it is. That needs a code-signing certificate bought from a certificate authority, or Microsoft's Trusted Signing service.
-- **Linux** ships as an AppImage. An AppImage is not registered with the system by itself, so the `bounce://` link that ends a sign-in only reaches it once the user integrates it (AppImageLauncher, or a `.desktop` file that claims `x-scheme-handler/bounce`).
+- **Linux** ships as an AppImage. An AppImage is not registered with the system by itself, so the `wavfwd://` link that ends a sign-in only reaches it once the user integrates it (AppImageLauncher, or a `.desktop` file that claims `x-scheme-handler/wavfwd`).
 
-Sign-in only comes back to a packaged app: run from source, the app does not claim `bounce://` links, so it leaves the system alone.
+Sign-in only comes back to a packaged app: run from source, the app does not claim `wavfwd://` links, so it leaves the system alone.
 
 ## Phone
 
@@ -69,7 +69,7 @@ npm run android      # open the project in Android Studio
 
 On an iPhone the bottom navigation is the phone's own tab bar: a `UITabBar` the app floats over the page (`ios/App/App/CapacitorView.swift`), so it is drawn in Liquid Glass and follows the owner's system settings. The page says which tabs to show and which is lit through `wavfwdShell.tabBar`, and keeps its content clear of the bar (`PhoneTabs` in `../mobile/src/ui/TabBar.tsx`). Android and the desktop app keep the navigation at the top.
 
-The app identifier is `com.stefanstudio.wavfwd`. The link scheme is still `bounce`, as the server sends a sign-in back to `bounce://auth`.
+The app identifier is `com.stefanstudio.wavfwd`. The link scheme is `wavfwd`: the server sends a sign-in back to `wavfwd://auth` (`/auth/app` in `../mobile/convex/http.ts`). Builds from before the rename claimed `bounce` and are still answered at `/auth/return`.
 
 Sending the iOS app to TestFlight is in [`../store/ios/TestFlight.md`](../store/ios/TestFlight.md).
 
@@ -81,7 +81,7 @@ Checked on a Mac:
 
 - Desktop, from source and as a packaged macOS app: `npm test` passes (the app loads, the microphone and capture worklet start, inputs are named, a download lands in Downloads, a returning sign-in link reopens the right screen).
 - The Windows installer and the Linux AppImage build. Neither app has been started.
-- The iOS app builds, runs in the simulator and shows the app, and iOS offers `bounce://auth` links to it.
+- The iOS app builds, runs in the simulator and shows the app, and iOS offered sign-in links to it. That was checked when the scheme was `bounce`, and not again as `wavfwd`.
 
 Checked on GitHub: the Desktop installers workflow builds all three installers, each on its own system, and `npm test` passes on the macOS runner.
 

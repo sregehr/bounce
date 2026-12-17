@@ -25,7 +25,7 @@
     "productName": "WAVFWD",
     "directories": { "output": "release", "buildResources": "build" },
     "files": ["main.mjs", "preload.cjs", "web/**/*"],
-    "protocols": [{ "name": "WAVFWD", "schemes": ["bounce"] }],
+    "protocols": [{ "name": "WAVFWD", "schemes": ["wavfwd"] }],
     "mac": {
       "category": "public.app-category.music",
       "target": ["dmg", "zip"],

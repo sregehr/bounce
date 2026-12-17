@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useMutation, useQuery } from 'convex/react';
 
 import { api } from '../../convex/_generated/api';
-import type { Recording } from '../../modules/bounce-audio';
+import type { Recording } from '../../modules/wavfwd-audio';
 
 const C = { surface: '#151717', border: '#353939', dim: '#3a3a3a', text: '#fafbf9', muted: '#b3b7b6', accent: '#dfff22', rec: '#ff382e', bg: '#090a0a' };
 

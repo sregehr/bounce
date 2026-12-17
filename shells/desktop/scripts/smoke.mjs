@@ -94,7 +94,7 @@ try {
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'desktop.png') });
 
   // A sign-in coming back: a second start with the link, as Windows and Linux do it.
-  start('bounce://auth?to=%2Fprofile&convexAuthCode=smoke-code&other=dropped');
+  start('wavfwd://auth?to=%2Fprofile&convexAuthCode=smoke-code&other=dropped');
   const back = await until(async () => {
     const seen = await page.evaluate(() => performance.getEntriesByType('navigation')[0]?.name).catch(() => '');
     return seen?.includes('convexAuthCode') ? seen : null;

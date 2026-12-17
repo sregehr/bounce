@@ -117,7 +117,7 @@ and Google Chrome installed. Editing files while it runs reloads the page and fa
 | `src/auth` | The server connection, sign-in buttons and the account panel |
 | `src/snippet` | Snippet video recording |
 | `convex` | The server: sign-in, users, AI covers, backup and the schema |
-| `modules/bounce-audio` | The native iOS audio module from the first spike (`/spike` on a phone build) |
+| `modules/wavfwd-audio` | The native iOS audio module from the first spike (`/spike` on a phone build) |
 | `test` | Audio maths tests and the browser run |
 
 Files ending `.web.ts` are used in the browser; the file of the same name without `.web`
@@ -128,7 +128,7 @@ is what a phone build gets.
 - The phone engine: `src/engine/engine.ts`, `src/data/db.ts`, `src/data/files.ts`,
   `src/cover/compose.ts` and `src/snippet/video.ts` are stand-ins.
 - Paying for AI. The free allowance is enforced on the server; the purchase that lifts it is not built.
-- Sign-in on the phone build is written (it returns through `bounce://auth`) but has not been run on a device.
+- Sign-in on the phone build is written (it returns through `wavfwd://auth`) but has not been run on a device.
 - Tuning vocals to the key, removing beat bleed from the mic and transcribing takes.
   Each needs a model or service that is not part of this build.
 - M4A export. Browsers cannot encode it reliably; exports are WAV.

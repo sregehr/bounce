@@ -1,8 +1,8 @@
 Pod::Spec.new do |s|
-  s.name           = 'BounceAudio'
+  s.name           = 'WavfwdAudio'
   s.version        = '1.0.0'
-  s.summary        = 'Bounce audio engine spike'
-  s.description    = 'Capture, loop, overdub and latency measurement for the Bounce audio spike'
+  s.summary        = 'WAVFWD audio engine spike'
+  s.description    = 'Capture, loop, overdub and latency measurement for the WAVFWD audio spike'
   s.author         = ''
   s.homepage       = 'https://docs.expo.dev/modules/'
   s.platforms      = {

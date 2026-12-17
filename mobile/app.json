@@ -1,14 +1,14 @@
 {
   "expo": {
     "name": "WAVFWD",
-    "slug": "bounce",
+    "slug": "wavfwd",
     "version": "1.0.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.stefanstudio.bounce",
+      "bundleIdentifier": "com.stefanstudio.wavfwd.expo",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "WAVFWD records your beats and vocals.",
         "UIFileSharingEnabled": true,
@@ -34,7 +34,7 @@
       "expo-secure-store",
       "expo-web-browser"
     ],
-    "scheme": "bounce",
+    "scheme": "wavfwd",
     "experiments": {
       "typedRoutes": false
     }

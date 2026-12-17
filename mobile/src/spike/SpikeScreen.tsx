@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { ConvexProvider, ConvexReactClient } from 'convex/react';
 
-import BounceAudio, { AudioStatus, LatencyResult, MeterEvent, Recording } from '../../modules/bounce-audio';
+import WavfwdAudio, { AudioStatus, LatencyResult, MeterEvent, Recording } from '../../modules/wavfwd-audio';
 import { Library } from './Library';
 
 // Set by `npx convex dev` in .env.local. Without it the spike still runs, minus the library.
@@ -49,16 +49,16 @@ function Spike({ library }: { library?: boolean }) {
 
   useEffect(() => {
     if (Platform.OS !== 'ios') return;
-    const meterSub = BounceAudio.addListener('onMeter', setMeter);
-    const routeSub = BounceAudio.addListener('onRouteChange', (next) => {
+    const meterSub = WavfwdAudio.addListener('onMeter', setMeter);
+    const routeSub = WavfwdAudio.addListener('onRouteChange', (next) => {
       setStatus(next);
       // A route change stops the engine, so whatever was running is over.
       if (!next.engineRunning) setMode('idle');
     });
     run(async () => {
-      const granted = await BounceAudio.requestPermission();
+      const granted = await WavfwdAudio.requestPermission();
       if (!granted) throw new Error('Microphone access was denied. Allow it in Settings to test capture.');
-      setStatus(await BounceAudio.configure(48000, 256));
+      setStatus(await WavfwdAudio.configure(48000, 256));
     });
     return () => {
       meterSub.remove();
@@ -77,11 +77,11 @@ function Spike({ library }: { library?: boolean }) {
     }
   }
 
-  const refresh = async () => setStatus(await BounceAudio.getStatus());
+  const refresh = async () => setStatus(await WavfwdAudio.getStatus());
 
   const stop = () =>
     run(async () => {
-      await BounceAudio.stop();
+      await WavfwdAudio.stop();
       setMode('idle');
       await refresh();
     });
@@ -89,12 +89,12 @@ function Spike({ library }: { library?: boolean }) {
   const toggleCapture = () =>
     run(async () => {
       if (mode === 'capturing') {
-        setBeat(await BounceAudio.stopRecording());
+        setBeat(await WavfwdAudio.stopRecording());
         setTake(null);
         setMode('idle');
       } else {
         setMeter(null);
-        await BounceAudio.startCapture();
+        await WavfwdAudio.startCapture();
         setMode('capturing');
       }
       await refresh();
@@ -104,21 +104,21 @@ function Spike({ library }: { library?: boolean }) {
     run(async () => {
       const max = Math.max(0, status!.hardwareInputChannels - 2);
       const next = Math.max(0, Math.min(max, status!.firstInputChannel + step));
-      setStatus(await BounceAudio.setFirstInputChannel(next));
+      setStatus(await WavfwdAudio.setFirstInputChannel(next));
     });
 
   const toggleLoop = () =>
     mode === 'looping'
       ? stop()
       : run(async () => {
-          await BounceAudio.startLoop(beat!.uri);
+          await WavfwdAudio.startLoop(beat!.uri);
           setMode('looping');
         });
 
   const measure = () =>
     run(async () => {
       setMode('measuring');
-      const result = await BounceAudio.measureLatency();
+      const result = await WavfwdAudio.measureLatency();
       setLatency(result);
       if (result.medianMs != null) setCompensation(Math.round(result.medianMs));
       setMode('idle');
@@ -128,11 +128,11 @@ function Spike({ library }: { library?: boolean }) {
   const toggleOverdub = () =>
     run(async () => {
       if (mode === 'overdubbing') {
-        setTake(await BounceAudio.stopRecording());
+        setTake(await WavfwdAudio.stopRecording());
         setMode('idle');
       } else {
         setMeter(null);
-        await BounceAudio.startOverdub(beat!.uri);
+        await WavfwdAudio.startOverdub(beat!.uri);
         setMode('overdubbing');
       }
     });
@@ -141,7 +141,7 @@ function Spike({ library }: { library?: boolean }) {
     mode === 'mixing'
       ? stop()
       : run(async () => {
-          await BounceAudio.playMix(beat!.uri, take!.uri, compensation);
+          await WavfwdAudio.playMix(beat!.uri, take!.uri, compensation);
           setMode('mixing');
         });
 

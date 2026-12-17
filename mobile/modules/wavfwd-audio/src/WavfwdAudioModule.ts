@@ -1,8 +1,8 @@
 import { NativeModule, requireNativeModule } from 'expo';
 
-import { AudioStatus, BounceAudioModuleEvents, LatencyResult, Recording } from './BounceAudio.types';
+import { AudioStatus, WavfwdAudioModuleEvents, LatencyResult, Recording } from './WavfwdAudio.types';
 
-declare class BounceAudioModule extends NativeModule<BounceAudioModuleEvents> {
+declare class WavfwdAudioModule extends NativeModule<WavfwdAudioModuleEvents> {
   requestPermission(): Promise<boolean>;
   configure(sampleRate: number, bufferFrames: number): Promise<AudioStatus>;
   getStatus(): Promise<AudioStatus>;
@@ -18,4 +18,4 @@ declare class BounceAudioModule extends NativeModule<BounceAudioModuleEvents> {
   measureLatency(): Promise<LatencyResult>;
 }
 
-export default requireNativeModule<BounceAudioModule>('BounceAudio');
+export default requireNativeModule<WavfwdAudioModule>('WavfwdAudio');

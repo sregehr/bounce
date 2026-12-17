@@ -6,7 +6,7 @@
 //
 // Three things a browser tab gets from the site are done here instead:
 // - Sign-in happens in the system browser, as Google will not sign in inside an app's window. It
-//   comes back as a bounce://auth link (mobile/convex/http.ts), and the page is reopened with it.
+//   comes back as a wavfwd://auth link (mobile/convex/http.ts), and the page is reopened with it.
 // - Send to Suno's calls (/suno-api/...) are passed on to Suno, as the site's Worker does.
 // - A download goes straight to the Downloads folder, where the app says it went.
 import { app, BrowserWindow, Menu, net, protocol, session, shell, systemPreferences } from 'electron';
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const HOST = 'wavfwd';
 const ORIGIN = `app://${HOST}`;
-const LINK = 'bounce';
+const LINK = 'wavfwd';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), 'web');
 
 const parse = (address) => {
@@ -134,7 +134,7 @@ let win = null;
 /** A sign-in that came back before there was a window to show it in. */
 let waiting = null;
 
-/** The page to open for a bounce://auth link, or null when the link is something else. */
+/** The page to open for a wavfwd://auth link, or null when the link is something else. */
 function returned(link) {
   const url = parse(link ?? '');
   if (!url || url.protocol !== `${LINK}:` || url.host !== 'auth') return null;

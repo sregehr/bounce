@@ -1,14 +1,14 @@
 import AVFoundation
 import ExpoModulesCore
 
-public class BounceAudioModule: Module {
-  private lazy var audio = BounceAudioEngine(
+public class WavfwdAudioModule: Module {
+  private lazy var audio = WavfwdAudioEngine(
     onMeter: { [weak self] body in self?.sendEvent("onMeter", body) },
     onRouteChange: { [weak self] body in self?.sendEvent("onRouteChange", body) }
   )
 
   public func definition() -> ModuleDefinition {
-    Name("BounceAudio")
+    Name("WavfwdAudio")
 
     Events("onMeter", "onRouteChange")
 

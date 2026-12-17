@@ -43,7 +43,7 @@ export type LatencyResult = {
 
 export type MeterEvent = { peaksDb: number[]; clipped: boolean; seconds: number };
 
-export type BounceAudioModuleEvents = {
+export type WavfwdAudioModuleEvents = {
   onMeter: (event: MeterEvent) => void;
   onRouteChange: (status: AudioStatus) => void;
 };

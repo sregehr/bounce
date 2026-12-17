@@ -1,5 +1,5 @@
 {
-  "name": "bounce-mobile",
+  "name": "wavfwd-mobile",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -48,9 +48,9 @@
     "e2e": "node test/e2e.mjs",
     "e2e:review": "node test/e2e-review.mjs",
     "build:web": "expo export -p web",
-    "build:site": "EXPO_PUBLIC_CONVEX_URL=${BOUNCE_SERVER_URL:-} EXPO_PUBLIC_CONVEX_SITE_URL= EXPO_PUBLIC_LINKS_HERE=1 expo export -p web --output-dir dist-site",
+    "build:site": "EXPO_PUBLIC_CONVEX_URL=${WAVFWD_SERVER_URL:-} EXPO_PUBLIC_CONVEX_SITE_URL= EXPO_PUBLIC_LINKS_HERE=1 expo export -p web --output-dir dist-site",
     "build:shell": "node scripts/build-shell.mjs",
-    "deploy:server": "convex deploy --env-file ../.deploy-key.local --cmd 'npm run build:site' --cmd-url-env-var-name BOUNCE_SERVER_URL",
+    "deploy:server": "convex deploy --env-file ../.deploy-key.local --cmd 'npm run build:site' --cmd-url-env-var-name WAVFWD_SERVER_URL",
     "serve": "node scripts/serve.mjs",
     "serve:phone": "node scripts/serve.mjs --phone",
     "typecheck": "tsc --noEmit",

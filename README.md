@@ -57,7 +57,7 @@ The Worker ([worker.js](worker.js)) serves the built app and forwards two kinds 
 | `mobile/src/auth` | The server connection, sign-in and the account panel |
 | `mobile/src/snippet` | Snippet video recording |
 | `mobile/convex` | The server: sign-in, users, AI covers, backup, sync, listening links and the schema |
-| `mobile/modules/bounce-audio` | A native iOS audio module from an early spike, not yet used by the app |
+| `mobile/modules/wavfwd-audio` | A native iOS audio module from an early spike, not yet used by the app |
 | `mobile/test` | Unit tests and headless-browser journeys |
 | `shells/desktop` | The Windows, macOS and Linux app: the web app in an Electron window |
 | `shells/mobile` | The iPhone and Android app: the web app in a Capacitor shell, with its native projects |
@@ -128,15 +128,15 @@ npm run deploy
 
 ## The Bounce name
 
-WAVFWD started life as Bounce, and the repository was called `bounce`. The installed apps for Windows, macOS, Linux, iPhone and Android now use the identifier `com.stefanstudio.wavfwd`. A few names still say Bounce:
+WAVFWD started life as Bounce, and the repository was called `bounce`. The code, the build variables (`WAVFWD_SERVER_URL`, `WAVFWD_LINKS_ORIGIN`, `WAVFWD_PHONE`) and the installed apps now all say WAVFWD. A few names still say Bounce, each for a reason:
 
 | Name | Where | Why it stays |
 | --- | --- | --- |
-| `bounce://auth` link scheme | The server, the desktop app and the phone apps | The server sends a finished sign-in back to this address, so every installed app has to claim it. |
-| `BOUNCE_SERVER_URL`, `BOUNCE_LINKS_ORIGIN`, `BOUNCE_PHONE` | Build and deploy scripts | Build variables, read by the scripts in `mobile/` and the Vite prototype. |
-| Slug `bounce` and bundle identifier `com.stefanstudio.bounce` | `mobile/app.json` | These belong to the Expo phone build, which is not the app that ships. The shipped phone apps are the Capacitor shell in `shells/mobile`. |
-| `bounce-audio` | `mobile/modules/bounce-audio` | The native iOS audio module from an early spike, not yet used by the app. |
-| `bounce-mobile` | `mobile/package.json` | A private package name with no effect on the app. |
+| `/auth/return`, which answers with a `bounce://auth` link | `mobile/convex/http.ts` | TestFlight 1.0 builds 1 and 2 only answer to the old link. Newer builds ask for `/auth/app` and get `wavfwd://auth`. Remove the old address once those builds are out of use. |
+| Browser storage: the `bounce` database, and the `bounce.suno` keys | `mobile/src/data/db.web.ts`, `mobile/src/data/suno.ts` | These hold each person's library on their own device. A new name would leave existing songs behind. |
+| The `Bounce` brand on listening pages | `mobile/convex/http.ts` | The server also serves the original Bounce site. |
+| The Vite prototype's title and home screen | `index.html`, `src/screens/Home.tsx` | The prototype is the original Bounce design. |
+| The Convex project name `bounce` | Convex dashboard | Renaming it is a dashboard setting, and has no effect on the app. |
 
 The original Bounce site is a separate Worker that shares the same Convex backend. Local songs and browser sessions are specific to each origin.
 

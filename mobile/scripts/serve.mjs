@@ -32,7 +32,7 @@ function handle(req, res) {
 const addresses = Object.values(os.networkInterfaces()).flat().filter((a) => a && a.family === 'IPv4' && !a.internal).map((a) => a.address);
 
 if (!phone) {
-  http.createServer(handle).listen(port, '127.0.0.1', () => console.log(`Bounce is at http://localhost:${port}`));
+  http.createServer(handle).listen(port, '127.0.0.1', () => console.log(`WAVFWD is at http://localhost:${port}`));
 } else {
   const dir = path.resolve('.certs');
   const key = path.join(dir, 'key.pem'), cert = path.join(dir, 'cert.pem'), made = path.join(dir, 'addresses');
@@ -40,11 +40,11 @@ if (!phone) {
   // A certificate only covers the addresses it was made for, so make a new one when they change.
   if (!fs.existsSync(cert) || fs.readFileSync(made, 'utf8') !== names) {
     fs.mkdirSync(dir, { recursive: true });
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365', '-keyout', key, '-out', cert, '-subj', '/CN=Bounce local test', '-addext', `subjectAltName=${names}`], { stdio: 'ignore' });
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '365', '-keyout', key, '-out', cert, '-subj', '/CN=WAVFWD local test', '-addext', `subjectAltName=${names}`], { stdio: 'ignore' });
     fs.writeFileSync(made, names);
   }
   https.createServer({ key: fs.readFileSync(key), cert: fs.readFileSync(cert) }, handle).listen(port, '0.0.0.0', () => {
-    console.log('Bounce is being served to your local network. On the phone (same Wi-Fi), open:');
+    console.log('WAVFWD is being served to your local network. On the phone (same Wi-Fi), open:');
     for (const a of addresses) console.log(`  https://${a}:${port}`);
     console.log('Accept the certificate warning once. Stop this with Ctrl-C when you are done.');
   });

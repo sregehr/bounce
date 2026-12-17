@@ -43,7 +43,7 @@ private final class Tap {
 
 /// Spike audio engine: capture the input to a 24-bit WAV, loop it, overdub a
 /// take in time with the loop, and measure round-trip latency.
-final class BounceAudioEngine {
+final class WavfwdAudioEngine {
   private let engine = AVAudioEngine()
   private let loopPlayer = AVAudioPlayerNode()
   private let takePlayer = AVAudioPlayerNode()

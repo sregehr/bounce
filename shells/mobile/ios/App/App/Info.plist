@@ -25,7 +25,7 @@
 			<string>com.stefanstudio.wavfwd</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>bounce</string>
+				<string>wavfwd</string>
 			</array>
 		</dict>
 	</array>

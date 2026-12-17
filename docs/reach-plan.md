@@ -9,7 +9,7 @@ covers the gap between that first version and what the design review asked for.
 ## What blocks what
 
 - **The native iPhone build** blocks plan 5 entirely and the last step of plans 2 and 4. The app
-  ships as a web app; `ios/` is not generated, and `modules/bounce-audio` (about 560 lines of Swift)
+  ships as a web app; `ios/` is not generated, and `modules/wavfwd-audio` (about 560 lines of Swift)
   is a start on native audio that the app does not use yet.
 - **A decision on accounts** blocks plan 3. Sync needs to know which devices belong together.
 - Plans 1, 4 and 6 need neither. Plan 4 is built; 1 and 6 can start now.
@@ -141,7 +141,7 @@ recording time and render progress, an Action button and Shortcuts action for "C
 a Home Screen widget for "Freestyle over the last beat". None of it can be built on the web.
 
 **Plan.** This item is really "ship the native iPhone app", then three small features on top.
-1. Native build first, as its own project: finish `modules/bounce-audio` to replace the stand-in
+1. Native build first, as its own project: finish `modules/wavfwd-audio` to replace the stand-in
    `engine.ts` (record, play in time, monitor), give `files.ts`, `aac.ts` and `video.ts` real
    native versions, and get a development build onto a device. Measure round-trip latency early;
    it decides whether takes line up.

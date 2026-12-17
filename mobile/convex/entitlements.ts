@@ -10,7 +10,7 @@ export const freeImages = () => {
   return Number.isFinite(set) && set >= 0 ? Math.floor(set) : 10;
 };
 
-/** Accounts with no AI limit by name: AI_UNLIMITED_EMAILS on the deployment, comma-separated. For the people running Bounce. */
+/** Accounts with no AI limit by name: AI_UNLIMITED_EMAILS on the deployment, comma-separated. For the people running WAVFWD. */
 const unlimited = (email: string | undefined) =>
   !!email &&
   (process.env.AI_UNLIMITED_EMAILS ?? "")

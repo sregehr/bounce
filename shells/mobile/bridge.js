@@ -4,7 +4,7 @@
 // - Saving and sharing: a page inside an app has no downloads folder and no share sheet of its
 //   own, so files are written through the phone and handed to the system sheet.
 // - Sign-in: the provider's page opens in the phone's browser, as any outside address does here,
-//   and comes back as a bounce://auth link (mobile/convex/http.ts). The page is reopened with it.
+//   and comes back as a wavfwd://auth link (mobile/convex/http.ts). The page is reopened with it.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -86,7 +86,7 @@ function comeBack(link) {
   } catch {
     return;
   }
-  if (url.protocol !== 'bounce:' || !/^\/*auth\/?$/.test(url.host + url.pathname)) return;
+  if (url.protocol !== 'wavfwd:' || !/^\/*auth\/?$/.test(url.host + url.pathname)) return;
   // Back to the screen that asked (`to`), or the one that is open.
   const to = url.searchParams.get('to') ?? '';
   const target = new URL(to.startsWith('/') && !to.startsWith('//') ? to : window.location.pathname + window.location.search, window.location.origin);

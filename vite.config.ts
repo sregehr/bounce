@@ -6,13 +6,13 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 // `npm run dev:phone` serves over HTTPS on the local network, because phones
 // only allow audio input on secure pages. The certificate is self-signed, so
 // Safari shows a warning once.
-const phone = process.env.BOUNCE_PHONE === '1'
+const phone = process.env.WAVFWD_PHONE === '1'
 
 /** Dev only: the page posts diagnostics here so they show up in the server log and .phone-log. */
 function phoneLog(): Plugin {
   const file = '.phone-log'
   return {
-    name: 'bounce-phone-log',
+    name: 'wavfwd-phone-log',
     configureServer(server) {
       writeFileSync(file, '')
       server.middlewares.use('/__log', (req, res) => {

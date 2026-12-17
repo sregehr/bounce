@@ -443,7 +443,8 @@ function Session({ project, mix }: { project: NonNullable<ReturnType<typeof useP
       )}
       {tab === 'Lyrics' && lyrics}
       {tab === 'Mix' && <MixPanel project={project} song={song} />}
-      {!wide && (tab === 'Takes' || tab === 'Mix') && <Btn kind="outline" label="Save release" to="/cover?finish=1" />}
+      {/* On a phone Mix ends with its own Save release (MixPanel), so this one is for Takes alone. */}
+      {!wide && tab === 'Takes' && <Btn kind="outline" label="Save release" to="/cover?finish=1" />}
       {tab === 'Rework' && (
         <>
           <RemixPrompt project={project} />

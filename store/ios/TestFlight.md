@@ -58,3 +58,4 @@ The app declares that it uses no non-exempt encryption (`ITSAppUsesNonExemptEncr
 | --- | --- | --- | --- |
 | 16 December 2026 | 1.0 | 1 | Uploaded after the app record was created. In the new "Stefan – Internal" group, with Stefan invited as its tester. |
 | 17 December 2026 | 1.0 | 2 | Uploaded. Adds the iPhone tab bar, the fix for the header under the status bar, the bundled demo song, and tap, drag and edge grips on waveforms. |
+| 17 December 2026 | 1.0 | 3 | Uploaded. Session, Record and Mix use the Library's start buttons when empty. |

@@ -65,8 +65,10 @@ The app identifier is `com.stefanstudio.bounce` and the link scheme is `bounce`,
 Checked on a Mac:
 
 - Desktop, from source and as a packaged macOS app: `npm test` passes (the app loads, the microphone and capture worklet start, inputs are named, a download lands in Downloads, a returning sign-in link reopens the right screen).
-- The Windows installer and the Linux AppImage build. Neither has been run.
+- The Windows installer and the Linux AppImage build. Neither app has been started.
 - The iOS app builds, runs in the simulator and shows the app, and iOS offers `bounce://auth` links to it.
+
+Checked on GitHub: the Desktop installers workflow builds all three installers, each on its own system, and `npm test` passes on the macOS runner.
 
 Not checked yet:
 
@@ -75,4 +77,3 @@ Not checked yet:
 - The Android app has not been built: it needs Android Studio and a JDK.
 - Send to Suno. On a computer Suno's sign-in opens inside the window and has to accept `app://wavfwd/suno` as a return address. On a phone the app calls Suno directly, which Suno only allows from `localhost`; the app's address is `capacitor://localhost` on iOS and `https://localhost` on Android, and Suno may refuse either.
 - Saving and sharing files on a phone.
-- The GitHub workflow has not been run.

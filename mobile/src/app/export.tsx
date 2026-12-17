@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 
 import { creditsOf, exportFiles, fileBase, LOUDNESS } from '@/data/exporting';
-import { canShareFiles, oneFile, saveFiles, shareFiles, type OutFile } from '@/data/files';
+import { canShareFiles, oneFile, SAVED_TO, saveFiles, shareFiles, type OutFile } from '@/data/files';
 import type { Credit, ExportChoice } from '@/data/model';
 import { activeTake, patchProject, useLibrary, useProject } from '@/data/store';
 import { artistOf } from '@/data/songs';
@@ -141,13 +141,13 @@ function Export() {
       setStage('');
       if (how === 'save') {
         const saved = await saveFiles(files, project.name);
-        setDone(count === 1 ? `Saved ${saved} to your downloads.` : `${plural(count, 'file')} saved to your downloads as ${saved}.`);
+        setDone(count === 1 ? `Saved ${saved} to ${SAVED_TO}.` : `${plural(count, 'file')} saved to ${SAVED_TO} as ${saved}.`);
       } else {
         const result = await shareFiles(files, project.name);
         // A long render outlasts the moment a browser allows a share after a tap. The files are kept, and the next tap sends them at once.
         setReady(result === 'blocked' || result === 'cancelled' ? files : null);
         if (result === 'blocked') return setDone(`${count === 1 ? 'Your file is' : 'Your ZIP is'} ready. Tap Share now to send.`);
-        setDone(result === 'shared' ? 'Shared.' : result === 'saved' ? `This browser's share sheet would not take ${count === 1 ? 'the file, so it was' : 'a ZIP, so the ZIP was'} saved to your downloads instead.` : null);
+        setDone(result === 'shared' ? 'Shared.' : result === 'saved' ? `This browser's share sheet would not take ${count === 1 ? 'the file, so it was' : 'a ZIP, so the ZIP was'} saved to ${SAVED_TO} instead.` : null);
       }
     });
   const asMastered = project.stats ? lufs(project.stats.lufs) : 'as it is';

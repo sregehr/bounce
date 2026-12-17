@@ -4,7 +4,7 @@ import { Redirect, router, useIsFocused } from 'expo-router';
 
 import { useStoredImage } from '@/cover/CoverImage';
 import { fileBase } from '@/data/exporting';
-import { canShareFiles, saveFiles, shareFiles, type OutFile } from '@/data/files';
+import { canShareFiles, SAVED_TO, saveFiles, shareFiles, type OutFile } from '@/data/files';
 import type { SnippetChoice } from '@/data/model';
 import { activeTake, patchProject, useLibrary, useProject } from '@/data/store';
 import { artistOf } from '@/data/songs';
@@ -169,7 +169,7 @@ function Snippet() {
     fresh &&
     task.run(async () => {
       const result = how === 'save' ? (await saveFiles(fresh), 'saved') : await shareFiles(fresh, project.name);
-      setNote(result === 'saved' ? `Saved ${fresh[0].name} to your downloads.` : result === 'shared' ? 'Shared.' : null);
+      setNote(result === 'saved' ? `Saved ${fresh[0].name} to ${SAVED_TO}.` : result === 'shared' ? 'Shared.' : null);
     });
 
   // Dark ink on the plain lime card; light ink over a photo, which is shaded the same way the video shades it.

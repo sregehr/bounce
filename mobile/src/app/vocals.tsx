@@ -17,7 +17,7 @@ import { artistOf } from '@/data/songs';
 import type { LoopChoice } from '@/data/model';
 import { activeTake, deleteTake, patchProject, setProfile, useLibrary, useProject } from '@/data/store';
 import { fileBase } from '@/data/exporting';
-import { saveFiles } from '@/data/files';
+import { SAVED_TO, saveFiles } from '@/data/files';
 import { barSeconds, barsIn, getMix, loadPcm, loopSeconds, saveTake } from '@/data/studio';
 import { encodeWav } from '@/dsp/wav';
 import { engineState, inputAllowed, openInput, play, seek, toggle, startTake, stopTake, stopTransport, useEngine, wake } from '@/engine/engine';
@@ -358,7 +358,7 @@ export default function Vocals() {
       if (!name) throw new Error('This device could not save the file either. Free some space, then try again.');
       setUnsaved(null);
       setMadeNumber(null);
-      setSaved(`Saved to your downloads as ${name}. It is not in this song.`);
+      setSaved(`Saved to ${SAVED_TO} as ${name}. It is not in this song.`);
     });
 
   // Editing lyrics can leave another Vocals route mounted underneath this one.

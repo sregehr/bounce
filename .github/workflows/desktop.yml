@@ -1,0 +1,70 @@
+# Builds the desktop app's installers (shells/desktop) on each system it runs on.
+# Start it by hand from the Actions tab, or push a tag such as desktop-v1.0.0.
+# The installers are not signed; they are kept with the run for 14 days.
+name: Desktop installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS, os: macos-latest }
+          - { name: Windows, os: windows-latest }
+          - { name: Linux, os: ubuntu-latest }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            mobile/package-lock.json
+            shells/desktop/package-lock.json
+
+      - name: Install the web app's packages
+        working-directory: mobile
+        run: npm ci
+
+      - name: Install the shell's packages
+        working-directory: shells/desktop
+        run: npm ci
+
+      - name: Build the web app
+        working-directory: shells/desktop
+        run: npm run web
+
+      # The check starts the app with a made-up microphone. It has only been run on a Mac.
+      - name: Check the app
+        if: runner.os == 'macOS'
+        working-directory: shells/desktop
+        run: npm test
+
+      - name: Build the installer
+        working-directory: shells/desktop
+        run: npx electron-builder --publish never
+        env:
+          # No certificate here yet, so nothing is signed.
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WAVFWD-${{ matrix.name }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            shells/desktop/release/*.dmg
+            shells/desktop/release/*.zip
+            shells/desktop/release/*.exe
+            shells/desktop/release/*.AppImage

@@ -8,6 +8,12 @@ export type OutFile = { name: string; data: ArrayBuffer | Blob; type: string };
 const asFile = (f: OutFile) => new File([f.data], f.name, { type: f.type });
 const asBlob = (f: OutFile) => (f.data instanceof Blob ? f.data : new Blob([f.data], { type: f.type }));
 
+/**
+ * Where a saved file ends up, for telling the user: "Saved Song.wav to your downloads". A phone
+ * app has no downloads folder, so its shell writes to the app's own Documents.
+ */
+export const SAVED_TO = shell?.platform === 'ios' ? 'the WAVFWD folder in Files' : shell?.platform === 'android' ? 'your Documents folder' : 'your downloads';
+
 function download(name: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

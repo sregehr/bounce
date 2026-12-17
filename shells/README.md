@@ -34,6 +34,8 @@ npm run dist:all     # macOS, Windows and Linux installers, from a Mac
 
 `npm run start` opens the window again without rebuilding the web app.
 
+The same installers can be built on GitHub, each on the system it is for: run **Desktop installers** from the Actions tab, or push a tag such as `desktop-v1.0.0`. They are kept with the run for 14 days (`.github/workflows/desktop.yml`).
+
 The installers are not signed. Before giving them to anyone else:
 
 - **macOS** needs a Developer ID certificate and notarization, or Gatekeeper refuses to open the app. With the certificate in the keychain `electron-builder` signs by itself; notarization needs `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`.
@@ -73,3 +75,4 @@ Not checked yet:
 - The Android app has not been built: it needs Android Studio and a JDK.
 - Send to Suno. On a computer Suno's sign-in opens inside the window and has to accept `app://wavfwd/suno` as a return address. On a phone the app calls Suno directly, which Suno only allows from `localhost`; the app's address is `capacitor://localhost` on iOS and `https://localhost` on Android, and Suno may refuse either.
 - Saving and sharing files on a phone.
+- The GitHub workflow has not been run.

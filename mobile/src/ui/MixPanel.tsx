@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import type { Project } from '@/data/model';
 import { activeTake, deleteTake, patchProject, redoMix, undoMix, useMixHistory } from '@/data/store';
 import { fileBase } from '@/data/exporting';
-import { saveFiles } from '@/data/files';
+import { SAVED_TO, saveFiles } from '@/data/files';
 import type { useSong } from '@/data/song';
 import { getMix, loadPcm } from '@/data/studio';
 import { encodeWav } from '@/dsp/wav';
@@ -79,7 +79,7 @@ export function MixPanel({ project, song }: { project: Project; song: ReturnType
         ],
         `${base} stems`,
       );
-      setSent(`Saved ${base} stems.zip to your downloads: the beat, the raw vocal and the processed vocal.`);
+      setSent(`Saved ${base} stems.zip to ${SAVED_TO}: the beat, the raw vocal and the processed vocal.`);
     });
 
   // The lesser things a mix can do, behind three dots.

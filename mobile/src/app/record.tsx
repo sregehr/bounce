@@ -6,7 +6,7 @@ import { Mic } from 'lucide-react-native';
 import { Action } from '@/ui/Actions';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 
-import { saveFiles } from '@/data/files';
+import { SAVED_TO, saveFiles } from '@/data/files';
 import { gearName } from '@/data/labels';
 import { nextBeatName } from '@/data/store';
 import { addBeat, addVoice, TooShort } from '@/data/studio';
@@ -91,7 +91,7 @@ export default function Record() {
     if (!failed || saving) return;
     disarm();
     const name = await saveFiles([{ name: `${nextBeatName()}.wav`, data: encodeWav(failed.channels, failed.sampleRate, 24), type: 'audio/wav' }]).catch(() => '');
-    setNotice(name ? `Saved to your downloads as ${name}. Add it from Library with “Import file” once there is space.` : 'This device could not save the file either. Free some space, then try again.');
+    setNotice(name ? `Saved to ${SAVED_TO} as ${name}. Add it from Library with “Import file” once there is space.` : 'This device could not save the file either. Free some space, then try again.');
   };
   const discard = () => {
     if (!armed) return armDiscard();

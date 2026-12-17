@@ -9,7 +9,7 @@ import type { useSong } from '@/data/song';
 import { loopSeconds } from '@/data/studio';
 import { Action } from './Actions';
 import { Muted, SeekTrack, Txt, s } from './kit';
-import { barLabel, leastSection, nudgeSection, sectionAt, snapSection } from './section';
+import { barLabel, barLines, leastSection, nudgeSection, sectionAt, snapSection } from './section';
 import { C, clock, timecode } from './theme';
 
 export function Timeline({ project, song, folded, preview }: { preview: boolean; folded: boolean; project: Project; song: ReturnType<typeof useSong> }) {
@@ -22,6 +22,8 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
   const [range, select] = useState<[number, number] | null>(null);
   const [practicing, practice] = useState(false);
   const large = width >= 600;
+  // How wide the lanes are drawn, so bar lines are left out before they crowd. The window's width stands in until it is measured.
+  const [laneWidth, measure] = useState(0);
   const focused = useIsFocused();
   if (practicing && !focused) practice(false);
   const h = folded && !large && !range ? 38 : Math.round(Math.min(230, Math.max(72, height * (large ? (folded && width < 960 ? 0.126 : 0.192) : 0.111))));
@@ -86,6 +88,7 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
     </View>
   );
   // One beat at a time when the beat has a tempo, half a second when it has none.
+  const bars = useMemo(() => barLines(duration, beat.bpm, laneWidth || width), [duration, beat.bpm, laneWidth, width]);
   const adjust = (index: 0 | 1, dir: 1 | -1) => {
     practice(false);
     select(nudgeSection([start, end], index, dir, duration, beat.bpm));
@@ -120,14 +123,23 @@ export function Timeline({ project, song, folded, preview }: { preview: boolean;
           ))}
         </View>
       )}
-      <View style={{ gap: 14, paddingVertical: 8, borderBlockColor: C.line, borderTopWidth: 1, borderBottomWidth: 1 }}>
+      <View
+        onLayout={(e) => measure(e.nativeEvent.layout.width)}
+        style={{ gap: 14, paddingVertical: 8, borderBlockColor: C.line, borderTopWidth: 1, borderBottomWidth: 1 }}
+      >
         <View
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, bottom: 0, width: '100%', flexDirection: 'row', justifyContent: 'space-between' }}
         >
-          {Array.from({ length: 17 }, (_, i) => (
-            <View key={i} style={{ width: 1, backgroundColor: i % 4 ? '#191b1b' : C.line }} />
-          ))}
+          {/* A line on each bar when the beat has a tempo; otherwise sixteen even divisions under the times above. */}
+          {bars
+            ? bars.map((line) => (
+                <View
+                  key={line.at}
+                  style={{ position: 'absolute', top: 0, bottom: 0, width: 1, left: (line.at * 100 + '%') as `${number}%`, backgroundColor: line.strong ? C.line : '#191b1b' }}
+                />
+              ))
+            : Array.from({ length: 17 }, (_, i) => <View key={i} style={{ width: 1, backgroundColor: i % 4 ? '#191b1b' : C.line }} />)}
         </View>
         {!beat.voiceOnly && (!folded || large || range || !take) && lane('Beat', backing, C.accent)}
         {(!folded || large || range || take) && lane(take ? 'Voice · Take ' + take.number : 'Voice', voice, C.text)}

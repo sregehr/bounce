@@ -4,7 +4,7 @@ import { actionDir, percentText, positionText, stepFraction, stepFrequency, step
 import { GearSignal } from '../src/engine/gearSignal';
 import { gearChannels, gearFallback } from '../src/engine/gear';
 import { db } from '../src/ui/theme';
-import { barLabel, leastSection, nudgeSection, sectionAt, snapSection, type Range } from '../src/ui/section';
+import { barLabel, barLines, leastSection, nudgeSection, sectionAt, snapSection, type Range } from '../src/ui/section';
 
 let failed = 0;
 const assert = {
@@ -70,6 +70,20 @@ test('without a tempo a section is ten seconds and its edges move in half second
   near(nudgeSection([5.3, 15.3], 0, 1, 60, null), [5.8, 15.3]);
   near(nudgeSection([5.3, 6.3], 1, -1, 60, null), [5.3, 6.3]);
   near(snapSection([5.3, 15.3], [6.1, 15.3], 60, null), [6.1, 15.3]);
+});
+test('the lines behind the track fall on the bars, thinning out before they crowd', () => {
+  // 20 seconds at 120 BPM is ten bars: at 400 points every bar has a line, 40 points apart.
+  const short = barLines(20, 120, 400)!;
+  assert.equal(short.length, 11);
+  assert.equal(short[1].at, 0.1);
+  assert.equal(short.filter((l) => l.strong).length, 3);
+  // Three minutes is ninety bars, 3.6 points apart at 320: every fourth bar is drawn, 14.2 points apart.
+  const long = barLines(180, 120, 320)!;
+  assert.equal(Math.abs(long[1].at - 8 / 180) < 1e-9, true);
+  assert.equal(long[4].strong && !long[1].strong, true);
+  // A track that ends between bars has no line at its end.
+  assert.equal(barLines(21, 120, 400)!.at(-1)!.at < 1, true);
+  assert.equal(barLines(20, null, 400), null);
 });
 test('an edge says which bar and beat it is on', () => {
   assert.equal(barLabel(0, 120), 'Bar 1');

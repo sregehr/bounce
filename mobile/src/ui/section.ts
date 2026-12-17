@@ -76,6 +76,26 @@ export function snapSection(was: Range, now: Range, duration: number, bpm: numbe
   return [was[0], Math.max(earliestEnd, end)];
 }
 
+/** The closest two drawn bar lines may sit, in points, before every other one is left out. */
+const LINE_GAP = 12;
+
+/**
+ * The bar lines to draw behind a track this many points wide: where each falls, as a fraction of the
+ * track, and whether it is one of the stronger lines. Every bar has a line while they fit; a long
+ * track keeps every second, fourth, eighth bar and so on. Every fourth line drawn is a stronger one.
+ * Null without a tempo.
+ */
+export function barLines(duration: number, bpm: number | null, width: number): { at: number; strong: boolean }[] | null {
+  const beat = beatOf(bpm);
+  if (!beat || !(duration > 0) || !(width > 0)) return null;
+  const bar = beat * 4;
+  let every = 1;
+  while ((bar * every * width) / duration < LINE_GAP) every *= 2;
+  const lines = [];
+  for (let n = 0; n * bar <= duration + EPS; n += every) lines.push({ at: Math.min(1, (n * bar) / duration), strong: n % (every * 4) === 0 });
+  return lines;
+}
+
 /** Where a time falls in the bars, as "Bar 5" or "Bar 5.3" for its third beat. Null without a tempo or between beats. */
 export function barLabel(time: number, bpm: number | null): string | null {
   const beat = beatOf(bpm);

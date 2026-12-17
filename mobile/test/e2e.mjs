@@ -1715,11 +1715,15 @@ async function wavfwd() {
   await shot('takes');
   await tap(viewWidth < 420 ? 'Record' : 'Record vocals');
   await tap('Connect a microphone', { optional: true });
-  await expectText('Record vocals', 'ready to record');
+  // Below 380 points the record button drops its caption, so the button itself is what says the page is ready.
+  const ready = await page.waitForSelector('[aria-label="Start recording"]', { visible: true, timeout: 15000 }).then(() => true, () => false);
+  log(ready, 'ready to record', ready ? '' : `no record button. Screen says: ${(await text()).replace(/\s+/g, ' ').slice(0, 400)}`);
+  if (!ready) throw new Error('stopped at: ready to record');
+  if (viewWidth >= 380) await expectText('Record vocals', 'record button says what it does');
   await sleep(450);
   await shot('record');
-  await tap('Input settings');
-  await expectText('Play the clicks', 'input shortcut opens timing');
+  await tap('Mic and timing', { exact: false });
+  await expectText('Play the clicks', 'Mic and timing row opens timing');
   await tap('Back to recording');
   await openSetup();
   await tap('Open artist view');

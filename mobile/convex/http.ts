@@ -14,7 +14,7 @@ const handOn = (scheme: string) =>
     return new Response(null, { status: 302, headers: { Location: `${scheme}://auth${new URL(request.url).search}` } });
   });
 http.route({ path: "/auth/app", method: "GET", handler: handOn("wavfwd") });
-// Builds from before the app's link was renamed (TestFlight 1.0 builds 1 and 2) only answer to
+// Builds from before the app's link was renamed (TestFlight 1.0 builds 1 to 3) only answer to
 // the old scheme and ask for this address. Remove it once none of them are in use.
 http.route({ path: "/auth/return", method: "GET", handler: handOn("bounce") });
 

@@ -8,7 +8,7 @@ WAVFWD for iPhone and iPad is the Capacitor app in `shells/mobile`. It goes to T
 | Team | Stefan Regehr (`QD525UKLKX`), automatic signing |
 | Scheme | `App`, generic iOS device |
 | Devices | iPhone and iPad, iOS 16 or later |
-| Sign-in link | `wavfwd://auth` from build 3 on. Builds 1 and 2 use `bounce://auth`, which the server still answers. |
+| Sign-in link | `wavfwd://auth` from build 4 on. Builds 1 to 3 use `bounce://auth`, which the server still answers. |
 
 The Mac is not part of this record yet. The Electron desktop app uses the same bundle ID, so decide which of the two is the Mac App Store app before adding the platform.
 
@@ -59,3 +59,4 @@ The app declares that it uses no non-exempt encryption (`ITSAppUsesNonExemptEncr
 | 16 December 2026 | 1.0 | 1 | Uploaded after the app record was created. In the new "Stefan – Internal" group, with Stefan invited as its tester. |
 | 17 December 2026 | 1.0 | 2 | Uploaded. Adds the iPhone tab bar, the fix for the header under the status bar, the bundled demo song, and tap, drag and edge grips on waveforms. |
 | 17 December 2026 | 1.0 | 3 | Uploaded. Session, Record and Mix use the Library's start buttons when empty. |
+| 17 December 2026 | 1.0 | 4 | Uploaded. First build on the `wavfwd://auth` sign-in link. Adds snapping a selected section to bars and beats, one Save release on a phone's Mix page, and Explore with Suno; removes the Rework tab. |

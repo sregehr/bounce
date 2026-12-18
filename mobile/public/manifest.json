@@ -1,7 +1,7 @@
 {
   "name": "WAVFWD",
   "short_name": "WAVFWD",
-  "description": "Capture your gear, record takes, compare masters and remix with Suno.",
+  "description": "Record a beat from your sampler, layer vocals and master the track. Send your mix to Suno to explore AI remixes.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

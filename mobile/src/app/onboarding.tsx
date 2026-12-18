@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Image, Platform, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { chooseInput } from '@/ui/AudioInputs';
@@ -121,12 +121,17 @@ function Onboarding() {
                 <Logo width={wide ? 162 : 128} />
                 <View>
                   <Txt center size={size} w="heavy" lh={1.04} ls={-0.066}>
-                    {source ? 'Record' : 'Catch it'}
+                    {source ? 'Record' : Platform.OS === 'web' ? 'From sampler' : 'Catch it'}
                   </Txt>
                   <Txt center size={size} w="heavy" lh={1.06} ls={-0.066} color={C.accent}>
-                    {source ? 'vocals.' : 'while it’s live.'}
+                    {source ? 'vocals.' : Platform.OS === 'web' ? 'to Suno.' : 'while it’s live.'}
                   </Txt>
                 </View>
+                {!source && Platform.OS === 'web' && (
+                  <Muted center size={16}>
+                    Record a beat from your gear, layer vocals and master your track. Send it to Suno if you want to try an AI remix.
+                  </Muted>
+                )}
                 <View style={{ width: '100%', gap: 12 }}>
                   {source ? (
                     <>
